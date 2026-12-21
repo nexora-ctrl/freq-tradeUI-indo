@@ -16,7 +16,7 @@ from typing import Optional
 from pandas import DataFrame
 
 from freqtrade.persistence import Trade
-from freqtrade.strategy import IStrategy, informative
+from freqtrade.strategy import IStrategy, informative, stoploss_from_open
 
 from aquila.config import DEFAULT_PARAMS
 from aquila.market.indicators import add_core_features
@@ -24,6 +24,7 @@ from aquila.market.momentum import classify_momentum
 from aquila.market.regime import classify_regime
 from aquila.market.trend import classify_trend
 from aquila.portfolio.correlation import count_open_in_cluster, get_cluster
+from aquila.portfolio.exposure import compute_daily_pnl_and_drawdown, compute_exposure
 from aquila.risk.position_sizing import calculate_position_size
 from aquila.risk.risk_manager import PortfolioSnapshot, evaluate_entry_veto
 from aquila.risk.stoploss_policy import compute_stop_distance_fraction
@@ -61,6 +62,21 @@ class AquilaStrategy(IStrategy):
         "stoploss": "market",
         "stoploss_on_exchange": True,
     }
+
+    # Proteksi cooldown & anti-chasing bawaan Freqtrade (sesuai PDF bag. 6.4 & 8.1)
+    protections = [
+        {
+            "method": "CooldownPeriod",
+            "stop_duration_candles": 6,
+        },
+        {
+            "method": "StoplossGuard",
+            "lookback_period_candles": 48,
+            "trade_limit": 3,
+            "stop_duration_candles": 12,
+            "only_per_pair": True,
+        },
+    ]
 
     params = DEFAULT_PARAMS
 
@@ -132,6 +148,16 @@ class AquilaStrategy(IStrategy):
     ) -> float:
         return min(self.params.max_leverage, float(max_leverage or self.params.max_leverage))
 
+    def _is_live_audit(self) -> bool:
+        try:
+            return self.dp.runmode.value in ("dry_run", "live")
+        except Exception:
+            return False
+
+    def _audit(self, event: dict) -> None:
+        if self._is_live_audit():
+            record_audit_event(self.params.audit_log_path, event)
+
     def _get_latest_row(self, pair: str):
         df, _ = self.dp.get_analyzed_dataframe(pair, self.timeframe)
         if df is None or df.empty:
@@ -153,6 +179,31 @@ class AquilaStrategy(IStrategy):
         used_margin = sum(float(t.stake_amount or 0.0) for t in open_trades)
         return equity, used_margin, open_trades
 
+    def _compute_live_risk_metrics(self, current_time: datetime, equity: float):
+        """Menghitung daily_pnl_fraction & drawdown_fraction real-time dari histori Trade."""
+        if not self._is_live_audit():
+            return 0.0, 0.0
+        try:
+            closed = Trade.get_trades_proxy(is_open=False)
+            closed_sorted = sorted(
+                closed,
+                key=lambda t: t.close_date_utc or t.open_date_utc or current_time,
+            )
+            now_utc = current_time if current_time.tzinfo else current_time.replace(tzinfo=timezone.utc)
+            today_str = now_utc.strftime("%Y-%m-%d")
+            all_pnl = [float(t.close_profit_abs or 0.0) for t in closed_sorted]
+            daily_pnl = [
+                float(t.close_profit_abs or 0.0)
+                for t in closed_sorted
+                if t.close_date_utc and t.close_date_utc.strftime("%Y-%m-%d") == today_str
+            ]
+            # Gunakan reference equity awal untuk akumulasi drawdown agar tidak double-count
+            base_eq = float(self.config.get("dry_run_wallet") or self.params.reference_equity_usd)
+            daily_frac, dd_frac = compute_daily_pnl_and_drawdown(all_pnl, daily_pnl, base_eq if base_eq > 0 else equity)
+            return daily_frac, dd_frac
+        except Exception:
+            return 0.0, 0.0
+
     def custom_stake_amount(
         self,
         pair: str,
@@ -168,10 +219,7 @@ class AquilaStrategy(IStrategy):
     ) -> float:
         row = self._get_latest_row(pair)
         if row is None:
-            record_audit_event(
-                self.params.audit_log_path,
-                {"pair": pair, "side": side, "decision": "REJECT", "reason": "NO_ANALYZED_DATA"},
-            )
+            self._audit({"pair": pair, "side": side, "decision": "REJECT", "reason": "NO_ANALYZED_DATA"})
             return 0.0
 
         atr_val = float(row.get("atr") or 0.0)
@@ -193,8 +241,7 @@ class AquilaStrategy(IStrategy):
             params=self.params,
         )
 
-        record_audit_event(
-            self.params.audit_log_path,
+        self._audit(
             {
                 "event": "POSITION_SIZING",
                 "pair": pair,
@@ -226,15 +273,17 @@ class AquilaStrategy(IStrategy):
     ) -> bool:
         row = self._get_latest_row(pair)
         if row is None:
-            record_audit_event(
-                self.params.audit_log_path,
-                {"event": "RISK_VETO", "pair": pair, "side": side, "decision": "REJECT", "reason": "NO_DATA"},
-            )
+            self._audit({"event": "RISK_VETO", "pair": pair, "side": side, "decision": "REJECT", "reason": "NO_DATA"})
             return False
 
         equity, used_margin, open_trades = self._estimate_equity_and_margin()
         open_pairs = [t.pair for t in open_trades]
         cluster_count = count_open_in_cluster(pair, open_pairs, self.params.clusters)
+        daily_pnl_frac, dd_frac = self._compute_live_risk_metrics(current_time, equity)
+        exp = compute_exposure(
+            (bool(t.is_short), float(t.stake_amount or 0.0) * max(1.0, float(t.leverage or 1.0)))
+            for t in open_trades
+        )
 
         candle_ts = row.get("date")
         candle_age = 0.0
@@ -252,13 +301,14 @@ class AquilaStrategy(IStrategy):
             open_trades_count=len(open_trades),
             used_margin=used_margin,
             equity=equity,
+            daily_pnl_fraction=daily_pnl_frac,
+            drawdown_fraction=dd_frac,
             cluster_count=cluster_count,
             candle_age_seconds=candle_age,
         )
         approved, reason = evaluate_entry_veto(snapshot, self.params)
 
-        record_audit_event(
-            self.params.audit_log_path,
+        self._audit(
             {
                 "event": "ENTRY_CONFIRM",
                 "pair": pair,
@@ -268,6 +318,10 @@ class AquilaStrategy(IStrategy):
                 "open_trades": len(open_trades),
                 "used_margin": round(used_margin, 2),
                 "equity": round(equity, 2),
+                "gross_exposure": round(exp.gross_exposure, 2),
+                "net_exposure": round(exp.net_exposure, 2),
+                "daily_pnl_pct": round(daily_pnl_frac * 100.0, 2),
+                "drawdown_pct": round(dd_frac * 100.0, 2),
                 "decision": "APPROVE" if approved else "REJECT",
                 "reason": reason,
             },
@@ -284,15 +338,22 @@ class AquilaStrategy(IStrategy):
         after_fill: bool,
         **kwargs,
     ) -> Optional[float]:
+        # Kunci profit bertahap hanya setelah profit bermakna (tidak trailing pada noise awal)
+        if current_profit >= 0.030:
+            return stoploss_from_open(0.012, current_profit, is_short=trade.is_short, leverage=trade.leverage)
+        if current_profit >= 0.018:
+            return stoploss_from_open(0.003, current_profit, is_short=trade.is_short, leverage=trade.leverage)
+
+        # Pertahankan stoploss awal tetap relatif terhadap harga masuk (open_rate)
+        lev = max(1.0, float(trade.leverage or 1.0))
         row = self._get_latest_row(pair)
         if row is None:
-            return None
+            return stoploss_from_open(-self.params.min_stop_fraction * lev, current_profit, is_short=trade.is_short, leverage=lev)
         atr_val = float(row.get("atr") or 0.0)
-        stop_frac = compute_stop_distance_fraction(atr_val, current_rate, self.params)
+        stop_frac = compute_stop_distance_fraction(atr_val, float(trade.open_rate or current_rate), self.params)
         if stop_frac <= 0:
-            return None
-        # Negatif karena Freqtrade mengharapkan rasio stoploss negatif terhadap harga saat ini
-        return -stop_frac * max(1.0, float(trade.leverage or 1.0))
+            stop_frac = self.params.min_stop_fraction
+        return stoploss_from_open(-stop_frac * lev, current_profit, is_short=trade.is_short, leverage=lev)
 
     def order_filled(
         self,
@@ -302,8 +363,7 @@ class AquilaStrategy(IStrategy):
         current_time: datetime,
         **kwargs,
     ) -> None:
-        record_audit_event(
-            self.params.audit_log_path,
+        self._audit(
             {
                 "event": "ORDER_FILLED",
                 "pair": pair,

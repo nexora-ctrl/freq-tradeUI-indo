@@ -52,14 +52,14 @@ class AquilaParams:
 
     # ATR Stop Distance & biaya
     atr_period: int = 14
-    atr_stop_multiplier: float = 1.8        # Stop distance = 1.8 x ATR
-    min_stop_fraction: float = 0.004        # Minimum 0,4% agar tidak terlalu sempit
+    atr_stop_multiplier: float = 2.2        # Stop distance = 2.2 x ATR
+    min_stop_fraction: float = 0.01         # Minimum 1,0% agar tidak tersapu noise 5m
     max_stop_fraction: float = 0.05         # Maksimum 5,0%
     fee_slippage_buffer: float = 0.0015     # Estimasi fee + slippage round-trip (0,15%)
 
     # Dynamic sizing berbasis MinNotional (+1% per langkah)
     default_min_notional: float = 5.0
-    score_entry_threshold: float = 60.0     # Skor minimal untuk mempertimbangkan entry
+    score_entry_threshold: float = 74.0     # Skor ketat agar kurangi overtrading & fee drag
     score_conflict_margin: float = 12.0     # Selisih min antara skor Long & Short
     max_score_steps: int = 200              # Maks +200% di atas MinNotional (dibatasi risk cap)
 

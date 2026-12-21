@@ -4,7 +4,9 @@ import unittest
 import pandas as pd
 
 from aquila.config import DEFAULT_PARAMS, PAIR_UNIVERSE
+from aquila.execution.reconciliation import reconcile_positions
 from aquila.portfolio.correlation import count_open_in_cluster, get_cluster
+from aquila.portfolio.exposure import compute_daily_pnl_and_drawdown, compute_exposure
 from aquila.risk.position_sizing import calculate_position_size, score_to_steps
 from aquila.risk.risk_manager import PortfolioSnapshot, evaluate_entry_veto
 from aquila.risk.stoploss_policy import compute_stop_distance_fraction
@@ -17,7 +19,7 @@ class TestAquilaCore(unittest.TestCase):
         self.assertIn("BTC/USDT:USDT", PAIR_UNIVERSE)
 
     def test_stop_distance_fraction_clamped(self):
-        self.assertAlmostEqual(compute_stop_distance_fraction(100, 10000), 0.018, places=4)
+        self.assertAlmostEqual(compute_stop_distance_fraction(100, 10000), 0.022, places=4)
         self.assertEqual(compute_stop_distance_fraction(1, 10000), DEFAULT_PARAMS.min_stop_fraction)
         self.assertEqual(compute_stop_distance_fraction(5000, 10000), DEFAULT_PARAMS.max_stop_fraction)
 
@@ -50,7 +52,7 @@ class TestAquilaCore(unittest.TestCase):
 
     def test_score_to_steps_bounds(self):
         self.assertEqual(score_to_steps(50.0), 0)
-        self.assertEqual(score_to_steps(60.0), 0)
+        self.assertEqual(score_to_steps(74.0), 0)
         self.assertEqual(score_to_steps(100.0), 200)
 
     def test_risk_veto_rules(self):
@@ -94,11 +96,43 @@ class TestAquilaCore(unittest.TestCase):
 
     def test_conflict_filter(self):
         df = pd.DataFrame({
-            "score_long": [75.0, 72.0, 40.0, 50.0],
-            "score_short": [40.0, 68.0, 78.0, 45.0],
+            "score_long": [86.0, 82.0, 40.0, 65.0],
+            "score_short": [40.0, 78.0, 88.0, 45.0],
         })
         sides = resolve_signal_side(df).tolist()
         self.assertEqual(sides, ["long", "no_trade", "short", "no_trade"])
+
+    def test_exposure_computation(self):
+        exp = compute_exposure([(False, 100.0), (True, 40.0), (True, 20.0)])
+        self.assertAlmostEqual(exp.long_notional, 100.0)
+        self.assertAlmostEqual(exp.short_notional, 60.0)
+        self.assertAlmostEqual(exp.gross_exposure, 160.0)
+        self.assertAlmostEqual(exp.net_exposure, 40.0)
+
+    def test_daily_pnl_and_drawdown(self):
+        # Peak = 500 + 20 = 520, current = 520 - 41.6 = 478.4 -> dd = 41.6 / 520 = 0.08
+        daily_frac, dd_frac = compute_daily_pnl_and_drawdown(
+            closed_pnl_abs=[20.0, -41.6],
+            daily_closed_pnl_abs=[-15.0],
+            reference_equity=500.0,
+        )
+        self.assertAlmostEqual(daily_frac, -0.03, places=4)
+        self.assertAlmostEqual(dd_frac, 0.08, places=4)
+
+    def test_reconciliation(self):
+        ok_res = reconcile_positions(
+            [("BTC/USDT:USDT", True), ("ETH/USDT:USDT", False)],
+            [("ETH/USDT:USDT", False), ("BTC/USDT:USDT", True)],
+        )
+        self.assertTrue(ok_res.ok)
+        bad_res = reconcile_positions(
+            [("BTC/USDT:USDT", True), ("SOL/USDT:USDT", False)],
+            [("BTC/USDT:USDT", False), ("ADA/USDT:USDT", True)],
+        )
+        self.assertFalse(bad_res.ok)
+        self.assertIn("SOL/USDT:USDT", bad_res.missing_on_exchange)
+        self.assertIn("ADA/USDT:USDT", bad_res.missing_locally)
+        self.assertIn("BTC/USDT:USDT", bad_res.side_mismatches)
 
 
 if __name__ == "__main__":

@@ -237,7 +237,12 @@ def main():
     seen_open_ids = set()
     seen_closed_ids = set()
     seen_errors = set()
+    sent_alerts = set()
     first_sync = True
+    base_equity = float(cfg.get("dry_run_wallet") or 500.0)
+    daily_loss_limit_pct = 2.0
+    drawdown_warn_pct = 5.0
+    drawdown_halt_pct = 8.0
 
     # Sinkronkan offset update Telegram agar tidak membalas pesan lama saat restart
     tg.get_updates()
@@ -295,6 +300,51 @@ def main():
                         msg = str(entry[3])[:350]
                         tg.send(f"⚠️ <b>Error Bot ({esc(entry[2])})</b>\n<code>{esc(msg)}</code>")
                     seen_errors.add(key)
+
+            # 4b. Cek peringatan Daily Loss (2%) & Drawdown (5% warning / 8% halt)
+            try:
+                all_trades_res = ft.get("/trades?limit=200")
+                all_closed = all_trades_res.get("trades", [])
+                today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                eq = base_equity
+                peak = base_equity
+                daily_pnl = 0.0
+                for tr in sorted(all_closed, key=lambda x: x.get("close_date") or ""):
+                    pnl = float(tr.get("profit_abs") or 0.0)
+                    eq += pnl
+                    if eq > peak:
+                        peak = eq
+                    if str(tr.get("close_date") or "").startswith(today_utc):
+                        daily_pnl += pnl
+                dd_pct = ((peak - eq) / peak * 100.0) if peak > 0 else 0.0
+                daily_pct = (daily_pnl / base_equity * 100.0) if base_equity > 0 else 0.0
+
+                alert_daily_key = f"daily_loss|{today_utc}"
+                if daily_pct <= -daily_loss_limit_pct and alert_daily_key not in sent_alerts:
+                    tg.send(
+                        f"🛑 <b>BATAS RUGI HARIAN ({daily_loss_limit_pct:.0f}%) TERCAPAI</b>\n\n"
+                        f"PnL hari ini: <b>{daily_pct:.2f}% ({fmt_num(daily_pnl, 2)} {stake_currency})</b>\n"
+                        "AQUILA akan menolak entry baru sampai hari berikutnya (UTC)."
+                    )
+                    sent_alerts.add(alert_daily_key)
+
+                alert_dd_halt_key = f"dd_halt|{today_utc}"
+                if dd_pct >= drawdown_halt_pct and alert_dd_halt_key not in sent_alerts:
+                    tg.send(
+                        f"🚨 <b>TRADING HALT — DRAWDOWN {dd_pct:.2f}%</b>\n\n"
+                        f"Equity saat ini: <b>{fmt_num(eq, 2)} {stake_currency}</b> (Peak: {fmt_num(peak, 2)})\n"
+                        f"Batas halt {drawdown_halt_pct:.0f}% tercapai. Entry baru dihentikan."
+                    )
+                    sent_alerts.add(alert_dd_halt_key)
+                elif dd_pct >= drawdown_warn_pct and f"dd_warn|{today_utc}" not in sent_alerts:
+                    tg.send(
+                        f"⚠️ <b>PERINGATAN DRAWDOWN {dd_pct:.2f}%</b>\n\n"
+                        f"Equity saat ini: <b>{fmt_num(eq, 2)} {stake_currency}</b> (Peak: {fmt_num(peak, 2)})\n"
+                        f"Mendekati batas trading halt ({drawdown_halt_pct:.0f}%)."
+                    )
+                    sent_alerts.add(f"dd_warn|{today_utc}")
+            except Exception as alert_err:
+                print(f"[NOTIFIER ALERT CHECK ERROR] {alert_err}", flush=True)
 
             # Batasi memori cache error
             if len(seen_errors) > 200:
