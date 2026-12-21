@@ -9,31 +9,39 @@ if exist "%DOCKER_DIR%\docker.exe" set "PATH=%DOCKER_DIR%;%PATH%"
 if defined DOCKER_BIN goto :run
 for /f "delims=" %%i in ('where docker.exe 2^>nul') do if not defined DOCKER_BIN set "DOCKER_BIN=%%i"
 if defined DOCKER_BIN goto :run
-echo [ERROR] docker.exe belum ditemukan.
-pause
+echo [GAGAL] docker.exe belum ditemukan.
+echo.
+echo Tekan tombol apa saja untuk menutup jendela ini...
+pause >nul
 exit /b 1
 
 :run
 echo ==================================================
-echo   07. Update Freqtrade & Dashboard
+echo   07. Perbarui (Update) Freqtrade ^& Dashboard
 echo ==================================================
 echo.
-echo [1/2] Mengunduh image terbaru...
+echo [1/2] Mengunduh versi terbaru...
 "%DOCKER_BIN%" compose pull
 if errorlevel 1 (
-    echo [ERROR] Gagal mengunduh image terbaru.
-    pause
+    echo [GAGAL] Tidak bisa mengunduh versi terbaru. Pastikan internet aktif.
+    echo.
+    echo Tekan tombol apa saja untuk menutup jendela ini...
+    pause >nul
     exit /b 1
 )
 
-echo [2/2] Memulai ulang container dengan versi terbaru...
+echo [2/2] Memulai ulang layanan dengan versi terbaru...
 "%DOCKER_BIN%" compose up -d
 if errorlevel 1 (
-    echo [ERROR] Gagal memulai ulang container.
-    pause
+    echo [GAGAL] Gagal memulai ulang layanan.
+    echo.
+    echo Tekan tombol apa saja untuk menutup jendela ini...
+    pause >nul
     exit /b 1
 )
 
 echo.
-echo [SELESAI] Freqtrade & Dashboard sudah diperbarui tanpa menghapus data user_data.
-pause
+echo [SELESAI] Freqtrade ^& Dashboard sudah diperbarui tanpa menghapus data user_data.
+echo.
+echo Tekan tombol apa saja untuk menutup jendela ini...
+pause >nul
