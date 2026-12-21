@@ -1,0 +1,21 @@
+# Rahasia & konfigurasi lokal (JANGAN diupload ke GitHub)
+.env
+user_data/config.json
+user_data/config*.json
+!user_data/config.example.json
+
+# Database, data market, log, dan hasil backtest
+user_data/tradesv3.sqlite*
+user_data/logs/
+user_data/data/
+user_data/backtest_results/
+user_data/hyperopt_results/
+user_data/plot/
+backups/
+
+# Cache & file sistem
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db

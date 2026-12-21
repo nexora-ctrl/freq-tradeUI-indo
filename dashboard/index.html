@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Freqtrade Dashboard (Bahasa Indonesia)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #161d26;
+      --surface-2: #1e2733;
+      --border: #2a3544;
+      --text: #e6edf3;
+      --muted: #8b9bb0;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 13px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { border-color: var(--accent); background: #263242; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    input, select {
+      font: inherit;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .btn-primary { background: #0284c7; border-color: #0284c7; color: #fff; font-weight: 600; }
+    .btn-primary:hover { background: #0369a1; border-color: #0369a1; }
+    .btn-green { background: var(--green-bg); border-color: rgba(34,197,94,0.4); color: #4ade80; }
+    .btn-amber { background: var(--amber-bg); border-color: rgba(245,158,11,0.4); color: #fbbf24; }
+    .btn-red { background: var(--red-bg); border-color: rgba(239,68,68,0.4); color: #f87171; }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+    /* Login */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+    }
+    .login-card h1 { margin: 0 0 6px; font-size: 20px; font-weight: 700; }
+    .login-card p { margin: 0 0 20px; color: var(--muted); font-size: 13px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    .field input { width: 100%; padding: 9px 11px; font-size: 14px; }
+    .err-box {
+      background: var(--red-bg);
+      border: 1px solid rgba(239,68,68,0.4);
+      color: #fca5a5;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+
+    /* App Layout */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .brand-title { font-size: 16px; font-weight: 700; margin-right: 4px; }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .dot-green { background: #22c55e; }
+    .dot-red { background: #ef4444; }
+    .dot-amber { background: #f59e0b; }
+    .badge-green { background: var(--green-bg); color: #4ade80; border-color: rgba(34,197,94,0.35); }
+    .badge-amber { background: var(--amber-bg); color: #fbbf24; border-color: rgba(245,158,11,0.35); }
+    .badge-red { background: var(--red-bg); color: #f87171; border-color: rgba(239,68,68,0.35); }
+    .badge-blue { background: rgba(56,189,248,0.14); color: #7dd3fc; border-color: rgba(56,189,248,0.35); }
+    .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .link-btn {
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--accent);
+      padding: 6px 10px;
+      border: 1px solid rgba(56,189,248,0.3);
+      border-radius: 8px;
+    }
+    .link-btn:hover { background: rgba(56,189,248,0.1); }
+
+    .container { max-width: 1320px; margin: 0 auto; padding: 20px; }
+
+    /* Security Banner */
+    .notice-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      font-size: 12px;
+      margin-bottom: 14px;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+    }
+    .control-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .meta { font-size: 12px; color: var(--muted); }
+
+    /* Summary Cards */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .card-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .card-value { font-size: 22px; font-weight: 700; }
+    .card-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .pos { color: #4ade80; }
+    .neg { color: #f87171; }
+
+    /* Tabs */
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .tab {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .tab.active { color: var(--text); border-color: var(--accent); background: rgba(56,189,248,0.12); }
+
+    /* Panel & Table */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    .panel-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .panel-title { font-size: 14px; font-weight: 600; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; background: var(--surface-2); }
+    tr:last-child td { border-bottom: none; }
+    .empty { padding: 26px; text-align: center; color: var(--muted); font-size: 13px; }
+
+    /* Two-column layout for stats */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+    }
+
+    /* Pairlist Grid */
+    .pair-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+      padding: 16px;
+    }
+    .pair-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .pair-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    /* Logs */
+    .logs {
+      padding: 12px 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      max-height: 460px;
+      overflow-y: auto;
+      background: #0b0f14;
+    }
+    .log-line { padding: 4px 0; border-bottom: 1px solid #161d26; white-space: pre-wrap; word-break: break-word; }
+    .log-INFO { color: #9ecbff; }
+    .log-WARNING { color: #fbbf24; }
+    .log-ERROR, .log-CRITICAL { color: #f87171; }
+
+    /* Chart */
+    .chart-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .chart-toggles label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+    .chart-ohlc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 8px 16px;
+      font-size: 12px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      background: #0d1218;
+      min-height: 36px;
+      align-items: center;
+    }
+    .chart-ohlc strong { color: var(--text); font-weight: 600; }
+    .chart-box {
+      position: relative;
+      width: 100%;
+      background: #0b0f14;
+      padding: 6px 8px 10px;
+    }
+    #candleCanvas { display: block; width: 100%; height: 470px; cursor: crosshair; }
+    #equityCanvas { display: block; width: 100%; height: 220px; }
+    .chart-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 13px;
+      background: rgba(11, 15, 20, 0.85);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      z-index: 100;
+      display: none;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- Login View -->
+  <div id="loginView" class="login-wrap">
+    <form class="login-card" id="loginForm">
+      <h1>Freqtrade Dashboard</h1>
+      <p>Masuk menggunakan Username &amp; Password API dari <code>user_data/config.json</code>.</p>
+      <div id="loginError" class="err-box hidden"></div>
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" type="text" autocomplete="username" placeholder="contoh: admin" required />
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="Masukkan password API" required />
+      </div>
+      <button type="submit" class="btn-primary" style="width:100%; padding:10px;" id="loginBtn">Masuk ke Dashboard</button>
+    </form>
+  </div>
+
+  <!-- Main App View -->
+  <div id="appView" class="hidden">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-title">Freqtrade ID</span>
+        <span id="connBadge" class="badge badge-amber"><span class="dot dot-amber"></span>Mengecek koneksi...</span>
+        <span id="stateBadge" class="badge badge-blue">Memuat...</span>
+        <span id="modeBadge" class="badge badge-amber">-</span>
+        <span id="exchangeBadge" class="badge badge-blue">-</span>
+      </div>
+      <div class="topbar-actions">
+        <span id="lastUpdate" class="meta">Belum diperbarui</span>
+        <a id="freqUiLink" class="link-btn" href="http://localhost:8085" target="_blank" rel="noopener">FreqUI Asli</a>
+        <button id="logoutBtn" class="btn-sm">Keluar</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="securityBanner" class="notice-bar hidden">
+        <span><strong>Pengingat Keamanan:</strong> Sebelum beralih ke uang asli (Live), ganti password API default di <code>config.json</code>, revoke token Telegram jika pernah dibagikan, dan jalankan <code>06. Backup Data.bat</code>.</span>
+        <button class="btn-sm" id="btnDismissNotice">Tutup</button>
+      </div>
+
+      <section class="controls">
+        <div class="control-group">
+          <button id="btnStart" class="btn-green">Mulai Bot</button>
+          <button id="btnPause" class="btn-amber">Jeda Entry Baru</button>
+          <button id="btnStop" class="btn-red">Hentikan Bot</button>
+          <button id="btnReload">Muat Ulang Config</button>
+        </div>
+        <div class="control-group">
+          <label class="meta" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="autoRefresh" checked />
+            Auto-refresh (5 detik)
+          </label>
+          <button id="btnRefresh" class="btn-sm">Segarkan</button>
+        </div>
+      </section>
+
+      <section class="cards">
+        <div class="card">
+          <div class="card-label">Total Saldo</div>
+          <div class="card-value num" id="cardBalance">-</div>
+          <div class="card-sub" id="cardBalanceSub">Tersedia: -</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Total Profit / Rugi (Tertutup)</div>
+          <div class="card-value num" id="cardProfit">-</div>
+          <div class="card-sub num" id="cardProfitPct">-</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Performa Transaksi</div>
+          <div class="card-value num" id="cardWinRate">-</div>
+          <div class="card-sub" id="cardWinLoss">Menang: 0 | Kalah: 0</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Posisi Aktif</div>
+          <div class="card-value num" id="cardOpenTrades">0</div>
+          <div class="card-sub" id="cardStrategy">Strategi: -</div>
+        </div>
+      </section>
+
+      <nav class="tabs">
+        <button class="tab active" data-tab="open">Posisi Aktif</button>
+        <button class="tab" data-tab="chart">Grafik (Chart)</button>
+        <button class="tab" data-tab="stats">Laporan &amp; Statistik</button>
+        <button class="tab" data-tab="closed">Riwayat Transaksi</button>
+        <button class="tab" data-tab="pairs">Koin &amp; Locks</button>
+        <button class="tab" data-tab="logs">Log Bot</button>
+      </nav>
+
+      <!-- Tab: Open Trades -->
+      <section class="panel" id="tab-open">
+        <div class="panel-head">
+          <span class="panel-title">Transaksi Sedang Berjalan</span>
+          <span class="meta" id="openCountLabel">0 posisi</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Koin (Pair)</th>
+                <th>Arah</th>
+                <th>Modal</th>
+                <th>Harga Masuk</th>
+                <th>Harga Kini</th>
+                <th>Profit / Rugi</th>
+                <th>Waktu Buka</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="openTradesBody">
+              <tr><td colspan="9" class="empty">Belum ada posisi aktif.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab: Chart -->
+      <section class="panel hidden" id="tab-chart">
+        <div class="panel-head">
+          <span class="panel-title">Grafik Harga &amp; Indikator</span>
+          <div class="toolbar">
+            <select id="chartPair" title="Pilih Koin"></select>
+            <select id="chartTf" title="Timeframe">
+              <option value="1m">1m</option>
+              <option value="5m" selected>5m</option>
+              <option value="15m">15m</option>
+              <option value="30m">30m</option>
+              <option value="1h">1h</option>
+              <option value="4h">4h</option>
+              <option value="1d">1d</option>
+            </select>
+            <select id="chartLimit" title="Jumlah Candle">
+              <option value="60">60 candle</option>
+              <option value="100" selected>100 candle</option>
+              <option value="150">150 candle</option>
+              <option value="200">200 candle</option>
+            </select>
+            <button id="btnLoadChart" class="btn-primary btn-sm">Muat Grafik</button>
+          </div>
+        </div>
+        <div class="chart-toggles">
+          <label><input type="checkbox" id="chkBB" checked /> Bollinger Bands</label>
+          <label><input type="checkbox" id="chkTema" checked /> TEMA</label>
+          <label><input type="checkbox" id="chkEntryLine" checked /> Garis Harga Entry</label>
+          <label><input type="checkbox" id="chkVol" checked /> Volume</label>
+          <label><input type="checkbox" id="chkRsi" checked /> RSI (14)</label>
+          <label><input type="checkbox" id="chkSignals" checked /> Sinyal Beli/Jual</label>
+        </div>
+        <div class="chart-ohlc num" id="chartOhlc">
+          Arahkan kursor ke grafik untuk melihat detail harga (OHLCV).
+        </div>
+        <div class="chart-box">
+          <canvas id="candleCanvas"></canvas>
+          <div id="chartStatus" class="chart-empty hidden">Memuat data grafik...</div>
+        </div>
+      </section>
+
+      <!-- Tab: Stats & Reports -->
+      <div class="hidden" id="tab-stats">
+        <section class="panel">
+          <div class="panel-head">
+            <span class="panel-title">Grafik Pertumbuhan Profit (Equity Curve)</span>
+            <span class="meta" id="equityMeta">Akumulasi transaksi tertutup</span>
+          </div>
+          <div class="chart-box" style="padding:12px;">
+            <canvas id="equityCanvas"></canvas>
+            <div id="equityEmpty" class="chart-empty hidden">Belum ada transaksi tertutup untuk membentuk grafik.</div>
+          </div>
+        </section>
+
+        <div class="grid-2">
+          <section class="panel">
+            <div class="panel-head">
+              <span class="panel-title">Laporan Profit Harian (14 Hari)</span>
+              <span class="meta" id="dailyCountLabel">0 hari</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Transaksi</th>
+                    <th>Profit / Rugi</th>
+                  </tr>
+                </thead>
+                <tbody id="dailyBody">
+                  <tr><td colspan="3" class="empty">Belum ada data harian.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <span class="panel-title">Performa Per Koin</span>
+              <span class="meta" id="perfCountLabel">0 koin</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Koin (Pair)</th>
+                    <th>Transaksi</th>
+                    <th>Profit (%)</th>
+                    <th>Profit / Rugi</th>
+                  </tr>
+                </thead>
+                <tbody id="perfBody">
+                  <tr><td colspan="4" class="empty">Belum ada performa koin.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Tab: Closed Trades -->
+      <section class="panel hidden" id="tab-closed">
+        <div class="panel-head">
+          <span class="panel-title">Riwayat Transaksi Selesai</span>
+          <div class="toolbar">
+            <input id="closedSearch" type="text" placeholder="Cari koin..." style="width:150px;" />
+            <select id="closedFilter">
+              <option value="all">Semua Hasil</option>
+              <option value="win">Menang Saja</option>
+              <option value="loss">Kalah Saja</option>
+            </select>
+            <button id="btnExportCsv" class="btn-primary btn-sm">Export CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Koin (Pair)</th>
+                <th>Modal</th>
+                <th>Harga Masuk</th>
+                <th>Harga Keluar</th>
+                <th>Profit / Rugi</th>
+                <th>Alasan Tutup</th>
+                <th>Waktu Tutup</th>
+              </tr>
+            </thead>
+            <tbody id="closedTradesBody">
+              <tr><td colspan="8" class="empty">Belum ada riwayat transaksi.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab: Pairlist & Locks -->
+      <div class="hidden" id="tab-pairs">
+        <section class="panel">
+          <div class="panel-head">
+            <span class="panel-title">Koin Sedang Dikunci (Active Locks)</span>
+            <span class="meta" id="locksCountLabel">0 terkunci</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Koin (Pair)</th>
+                  <th>Arah</th>
+                  <th>Terkunci Sampai</th>
+                  <th>Alasan</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="locksBody">
+                <tr><td colspan="6" class="empty">Tidak ada koin yang dikunci.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <span class="panel-title">Daftar Koin Dipantau (Whitelist)</span>
+            <span class="meta" id="pairCountLabel">0 koin</span>
+          </div>
+          <div id="pairGrid" class="pair-grid">
+            <div class="empty">Memuat daftar koin...</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Tab: Logs -->
+      <section class="panel hidden" id="tab-logs">
+        <div class="panel-head">
+          <span class="panel-title">Log Terbaru dari Bot</span>
+          <div class="toolbar">
+            <select id="logLevel">
+              <option value="ALL">Semua Level</option>
+              <option value="INFO">INFO</option>
+              <option value="WARNING">WARNING</option>
+              <option value="ERROR">ERROR</option>
+            </select>
+            <input id="logSearch" type="text" placeholder="Cari kata kunci..." style="width:180px;" />
+          </div>
+        </div>
+        <div id="logsContainer" class="logs">
+          <div class="empty">Memuat log...</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const TOKEN_KEY = "ft_id_access_token";
+    const NOTICE_KEY = "ft_id_hide_security_notice";
+    let token = localStorage.getItem(TOKEN_KEY) || "";
+    let stakeCurrency = "USDT";
+    let timerId = null;
+    let activeTab = "open";
+    let defaultTimeframe = "5m";
+    let knownPairs = [];
+    let openTradesCache = [];
+    let closedTradesCache = [];
+    let logsCache = [];
+    let chartCandles = [];
+    let chartHoverIdx = -1;
+    let chartPairLoaded = "";
+    let chartTfInitialized = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, isError = false) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.style.borderColor = isError ? "rgba(239,68,68,0.6)" : "rgba(56,189,248,0.6)";
+      el.style.display = "block";
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = "none"; }, 3800);
+    }
+
+    function fmtNum(val, dec = 4) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return "-";
+      return Number(val).toLocaleString("id-ID", { minimumFractionDigits: 0, maximumFractionDigits: dec });
+    }
+
+    function fmtMoney(val, currency = stakeCurrency, dec = 2) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return "-";
+      return `${Number(val).toLocaleString("id-ID", { minimumFractionDigits: dec, maximumFractionDigits: dec })} ${currency}`;
+    }
+
+    function fmtPct(val) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return "-";
+      const n = Number(val);
+      return `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`;
+    }
+
+    function fmtDate(raw) {
+      if (!raw) return "-";
+      const d = new Date(raw);
+      if (Number.isNaN(d.getTime())) return String(raw);
+      return d.toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    async function api(path, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+      const res = await fetch(`/api/v1${path}`, { ...options, headers });
+      if (res.status === 401) {
+        logout("Sesi login habis, silakan masuk kembali.");
+        throw new Error("Unauthorized");
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || data.error || `Error HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    function showLogin(errMsg = "") {
+      $("appView").classList.add("hidden");
+      $("loginView").classList.remove("hidden");
+      const err = $("loginError");
+      if (errMsg) {
+        err.textContent = errMsg;
+        err.classList.remove("hidden");
+      } else {
+        err.classList.add("hidden");
+      }
+      if (timerId) { clearInterval(timerId); timerId = null; }
+    }
+
+    function logout(msg = "") {
+      token = "";
+      localStorage.removeItem(TOKEN_KEY);
+      showLogin(msg);
+    }
+
+    async function login(username, password) {
+      const auth = btoa(`${username}:${password}`);
+      const res = await fetch("/api/v1/token/login", {
+        method: "POST",
+        headers: { Authorization: `Basic ${auth}` }
+      });
+      if (!res.ok) {
+        throw new Error("Username atau password salah, atau bot belum siap.");
+      }
+      const data = await res.json();
+      if (!data.access_token) throw new Error("Token tidak diterima dari server.");
+      token = data.access_token;
+      localStorage.setItem(TOKEN_KEY, token);
+    }
+
+    $("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("loginBtn").disabled = true;
+      $("loginError").classList.add("hidden");
+      try {
+        await login($("username").value.trim(), $("password").value);
+        startApp();
+      } catch (err) {
+        showLogin(err.message);
+      } finally {
+        $("loginBtn").disabled = false;
+      }
+    });
+
+    $("logoutBtn").addEventListener("click", () => logout());
+    $("btnDismissNotice").addEventListener("click", () => {
+      localStorage.setItem(NOTICE_KEY, "1");
+      $("securityBanner").classList.add("hidden");
+    });
+
+    // Tabs
+    function switchTab(target) {
+      activeTab = target;
+      document.querySelectorAll(".tab").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === target);
+      });
+      ["open", "chart", "stats", "closed", "pairs", "logs"].forEach((t) => {
+        $(`tab-${t}`).classList.toggle("hidden", t !== target);
+      });
+      if (target === "chart") {
+        if (chartCandles.length === 0) loadChart();
+        else drawChart();
+      } else if (target === "stats") {
+        drawEquityChart();
+      }
+    }
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    function openPairChart(pair) {
+      if (!pair) return;
+      ensurePairOptions(knownPairs.includes(pair) ? knownPairs : [pair, ...knownPairs]);
+      $("chartPair").value = pair;
+      switchTab("chart");
+      loadChart();
+    }
+    window.openPairChart = openPairChart;
+
+    // Bot Controls
+    async function runAction(label, path, confirmText) {
+      if (confirmText && !confirm(confirmText)) return;
+      try {
+        const res = await api(path, { method: "POST" });
+        showToast(res.status || `${label} berhasil.`);
+        refreshAll();
+      } catch (err) {
+        showToast(`Gagal: ${err.message}`, true);
+      }
+    }
+
+    $("btnStart").addEventListener("click", () => runAction("Mulai bot", "/start"));
+    $("btnPause").addEventListener("click", () => runAction("Jeda entry", "/stopentry"));
+    $("btnStop").addEventListener("click", () => runAction("Hentikan bot", "/stop", "Yakin ingin menghentikan bot?"));
+    $("btnReload").addEventListener("click", () => runAction("Muat ulang config", "/reload_config"));
+    $("btnRefresh").addEventListener("click", () => refreshAll(true));
+
+    async function forceExit(tradeId, pair) {
+      if (!confirm(`Yakin ingin menutup paksa posisi #${tradeId} (${pair})?`)) return;
+      try {
+        await api("/forceexit", { method: "POST", body: JSON.stringify({ tradeid: String(tradeId) }) });
+        showToast(`Perintah tutup posisi ${pair} terkirim.`);
+        refreshAll();
+      } catch (err) {
+        showToast(`Gagal menutup posisi: ${err.message}`, true);
+      }
+    }
+    window.forceExit = forceExit;
+
+    async function lockPair(pair) {
+      const hours = prompt(`Kunci koin ${pair} berapa jam? (contoh: 6)`, "6");
+      if (!hours || Number.isNaN(Number(hours)) || Number(hours) <= 0) return;
+      const until = new Date(Date.now() + Number(hours) * 3600 * 1000).toISOString();
+      try {
+        await api("/locks", {
+          method: "POST",
+          body: JSON.stringify({ pair, until, side: "*", reason: "Dikunci manual dari Dashboard ID" })
+        });
+        showToast(`Koin ${pair} dikunci selama ${hours} jam.`);
+        refreshAll();
+      } catch (err) {
+        showToast(`Gagal mengunci koin: ${err.message}`, true);
+      }
+    }
+    window.lockPair = lockPair;
+
+    async function unlockPair(lockId, pair) {
+      if (!confirm(`Buka kunci koin ${pair}?`)) return;
+      try {
+        await api(`/locks/${lockId}`, { method: "DELETE" });
+        showToast(`Kunci ${pair} dilepas.`);
+        refreshAll();
+      } catch (err) {
+        showToast(`Gagal melepas kunci: ${err.message}`, true);
+      }
+    }
+    window.unlockPair = unlockPair;
+
+    async function forceEnter(pair) {
+      const side = prompt(`Buka posisi manual untuk ${pair}.\nKetik "long" atau "short":`, "long");
+      if (!side) return;
+      const cleanSide = side.trim().toLowerCase();
+      if (cleanSide !== "long" && cleanSide !== "short") {
+        showToast("Masukkan 'long' atau 'short'.", true);
+        return;
+      }
+      try {
+        await api("/forceenter", { method: "POST", body: JSON.stringify({ pair, side: cleanSide }) });
+        showToast(`Perintah Force Entry ${cleanSide.toUpperCase()} ${pair} terkirim.`);
+        refreshAll();
+      } catch (err) {
+        showToast(`Gagal Force Entry: ${err.message} (pastikan force_entry_enable: true di config.json)`, true);
+      }
+    }
+    window.forceEnter = forceEnter;
+
+    function translateState(state) {
+      const map = {
+        running: ["Berjalan", "badge-green"],
+        stopped: ["Berhenti", "badge-red"],
+        paused: ["Dijeda (No Entry)", "badge-amber"],
+        reload_config: ["Memuat Ulang...", "badge-blue"]
+      };
+      return map[String(state || "").toLowerCase()] || [state || "Tidak diketahui", "badge-blue"];
+    }
+
+    function setConnectionStatus(ok, label) {
+      const el = $("connBadge");
+      el.className = `badge ${ok ? "badge-green" : "badge-red"}`;
+      el.innerHTML = `<span class="dot ${ok ? "dot-green" : "dot-red"}"></span>${escapeHtml(label)}`;
+    }
+
+    function renderClosedTrades() {
+      const q = ($("closedSearch").value || "").trim().toLowerCase();
+      const filter = $("closedFilter").value;
+      const filtered = closedTradesCache.filter((t) => {
+        if (q && !String(t.pair || "").toLowerCase().includes(q)) return false;
+        const p = Number(t.profit_abs ?? 0);
+        if (filter === "win" && p < 0) return false;
+        if (filter === "loss" && p >= 0) return false;
+        return true;
+      });
+      if (filtered.length === 0) {
+        $("closedTradesBody").innerHTML = `<tr><td colspan="8" class="empty">Tidak ada transaksi sesuai filter.</td></tr>`;
+        return;
+      }
+      $("closedTradesBody").innerHTML = filtered.map((t) => {
+        const pPct = (t.profit_ratio ?? 0) * 100;
+        const pAbs = t.profit_abs ?? 0;
+        const cls = pAbs >= 0 ? "pos" : "neg";
+        return `<tr>
+          <td class="num">#${escapeHtml(t.trade_id)}</td>
+          <td><strong>${escapeHtml(t.pair)}</strong></td>
+          <td class="num">${fmtMoney(t.stake_amount, stakeCurrency, 2)}</td>
+          <td class="num">${fmtNum(t.open_rate, 6)}</td>
+          <td class="num">${fmtNum(t.close_rate, 6)}</td>
+          <td class="num ${cls}"><strong>${pAbs >= 0 ? "+" : ""}${fmtMoney(pAbs, stakeCurrency, 2)}</strong> (${fmtPct(pPct)})</td>
+          <td>${escapeHtml(t.exit_reason || "-")}</td>
+          <td>${fmtDate(t.close_date)}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function exportClosedCsv() {
+      if (!closedTradesCache.length) {
+        showToast("Belum ada riwayat transaksi untuk di-export.", true);
+        return;
+      }
+      const headers = ["ID", "Pair", "Stake", "OpenRate", "CloseRate", "ProfitAbs", "ProfitPct", "ExitReason", "OpenDate", "CloseDate"];
+      const rows = closedTradesCache.map((t) => [
+        t.trade_id, t.pair, t.stake_amount, t.open_rate, t.close_rate,
+        t.profit_abs, ((t.profit_ratio ?? 0) * 100).toFixed(4),
+        `"${String(t.exit_reason || "").replace(/"/g, '""')}"`,
+        t.open_date || "", t.close_date || ""
+      ].join(","));
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `riwayat_freqtrade_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("File CSV berhasil diunduh.");
+    }
+
+    function renderLogs() {
+      const lvl = $("logLevel").value;
+      const q = ($("logSearch").value || "").trim().toLowerCase();
+      const filtered = logsCache.filter((entry) => {
+        const [, , level, msg] = entry;
+        if (lvl !== "ALL" && level !== lvl) return false;
+        if (q && !String(msg || "").toLowerCase().includes(q) && !String(level || "").toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (filtered.length === 0) {
+        $("logsContainer").innerHTML = `<div class="empty">Tidak ada log yang cocok.</div>`;
+        return;
+      }
+      $("logsContainer").innerHTML = filtered.map((entry) => {
+        const [ts, , level, msg] = entry;
+        return `<div class="log-line log-${escapeHtml(level)}">[${escapeHtml(ts)}] [${escapeHtml(level)}] ${escapeHtml(msg)}</div>`;
+      }).join("");
+    }
+
+    function drawEquityChart() {
+      const canvas = $("equityCanvas");
+      if (!canvas) return;
+      const sorted = closedTradesCache.slice().reverse();
+      if (sorted.length === 0) {
+        $("equityEmpty").classList.remove("hidden");
+        return;
+      }
+      $("equityEmpty").classList.add("hidden");
+      const points = [{ label: "Awal", val: 0 }];
+      let cum = 0;
+      sorted.forEach((t) => {
+        cum += Number(t.profit_abs ?? 0);
+        points.push({ label: fmtDate(t.close_date), val: cum });
+      });
+
+      const dpr = window.devicePixelRatio || 1;
+      const cssW = canvas.clientWidth || 700;
+      const cssH = canvas.clientHeight || 220;
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
+
+      const padL = 14, padR = 72, padT = 16, padB = 26;
+      const plotW = Math.max(80, cssW - padL - padR);
+      const plotH = Math.max(60, cssH - padT - padB);
+      let minV = Math.min(0, ...points.map((p) => p.val));
+      let maxV = Math.max(0, ...points.map((p) => p.val));
+      if (minV === maxV) { minV -= 1; maxV += 1; }
+      const range = maxV - minV;
+      const xAt = (i) => padL + (plotW * i) / Math.max(1, points.length - 1);
+      const yAt = (v) => padT + ((maxV - v) / range) * plotH;
+
+      // Grid
+      ctx.strokeStyle = "#1c2633";
+      ctx.fillStyle = "#8b9bb0";
+      ctx.font = "11px Sora, sans-serif";
+      for (let g = 0; g <= 4; g++) {
+        const val = maxV - (range * g) / 4;
+        const y = Math.round(yAt(val)) + 0.5;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+        ctx.fillText(val.toFixed(2), padL + plotW + 6, y + 4);
+      }
+
+      // Zero line
+      ctx.save();
+      ctx.strokeStyle = "rgba(139,155,176,0.45)";
+      ctx.setLineDash([4, 4]);
+      const y0 = Math.round(yAt(0)) + 0.5;
+      ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(padL + plotW, y0); ctx.stroke();
+      ctx.restore();
+
+      const lastVal = points[points.length - 1].val;
+      const lineColor = lastVal >= 0 ? "#22c55e" : "#ef4444";
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      points.forEach((p, i) => {
+        const x = xAt(i), y = yAt(p.val);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      $("equityMeta").textContent = `Akumulasi: ${lastVal >= 0 ? "+" : ""}${fmtMoney(lastVal, stakeCurrency, 2)} (${sorted.length} transaksi)`;
+    }
+
+    async function refreshAll(manual = false) {
+      try {
+        const [config, balance, profit, openTrades, closedRes, whitelist, logsRes, dailyRes, perfRes, locksRes] = await Promise.all([
+          api("/show_config"),
+          api("/balance"),
+          api("/profit"),
+          api("/status"),
+          api("/trades?limit=200"),
+          api("/whitelist"),
+          api("/logs?limit=100"),
+          api("/daily?timescale=14").catch(() => ({ data: [] })),
+          api("/performance").catch(() => []),
+          api("/locks").catch(() => ({ locks: [] }))
+        ]);
+
+        setConnectionStatus(true, "Terhubung");
+        stakeCurrency = config.stake_currency || balance.stake || "USDT";
+
+        // Header badges
+        const [stateText, stateCls] = translateState(config.state);
+        $("stateBadge").textContent = stateText;
+        $("stateBadge").className = `badge ${stateCls}`;
+        $("modeBadge").textContent = config.dry_run ? "SIMULASI (Dry Run)" : "UANG ASLI (Live)";
+        $("modeBadge").className = `badge ${config.dry_run ? "badge-amber" : "badge-red"}`;
+        const tmode = config.trading_mode === "futures" ? "Futures" : "Spot";
+        $("exchangeBadge").textContent = `${(config.exchange || "-").toUpperCase()} • ${tmode}`;
+
+        // Cards
+        const totalBal = balance.total ?? 0;
+        const availEntry = (balance.currencies || []).find((c) => c.currency === stakeCurrency);
+        $("cardBalance").textContent = fmtMoney(totalBal, stakeCurrency, 2);
+        $("cardBalanceSub").textContent = availEntry
+          ? `Tersedia: ${fmtMoney(availEntry.free, stakeCurrency, 2)}`
+          : `Mata uang: ${stakeCurrency}`;
+
+        const profAbs = profit.profit_closed_coin ?? 0;
+        const profPct = profit.profit_closed_percent ?? 0;
+        const profEl = $("cardProfit");
+        profEl.textContent = `${profAbs >= 0 ? "+" : ""}${fmtMoney(profAbs, stakeCurrency, 2)}`;
+        profEl.className = `card-value num ${profAbs >= 0 ? "pos" : "neg"}`;
+        $("cardProfitPct").textContent = `Rata-rata: ${fmtPct(profPct)} | Semua: ${fmtMoney(profit.profit_all_coin ?? 0, stakeCurrency, 2)}`;
+
+        const wins = profit.winning_trades ?? 0;
+        const losses = profit.losing_trades ?? 0;
+        const totalClosed = wins + losses;
+        const winRate = totalClosed > 0 ? ((wins / totalClosed) * 100).toFixed(1) : "0.0";
+        $("cardWinRate").textContent = `${winRate}%`;
+        $("cardWinLoss").textContent = `Menang: ${wins} | Kalah: ${losses}`;
+
+        openTradesCache = Array.isArray(openTrades) ? openTrades : [];
+        $("cardOpenTrades").textContent = `${openTradesCache.length} / ${config.max_open_trades ?? "-"}`;
+        $("cardStrategy").textContent = `Strategi: ${config.strategy || "-"}`;
+
+        // Open Trades
+        $("openCountLabel").textContent = `${openTradesCache.length} posisi`;
+        if (openTradesCache.length === 0) {
+          $("openTradesBody").innerHTML = `<tr><td colspan="9" class="empty">Belum ada posisi aktif.</td></tr>`;
+        } else {
+          $("openTradesBody").innerHTML = openTradesCache.map((t) => {
+            const pPct = (t.profit_ratio ?? 0) * 100;
+            const pAbs = t.profit_abs ?? 0;
+            const cls = pAbs >= 0 ? "pos" : "neg";
+            const dir = t.is_short ? "SHORT" : "LONG";
+            return `<tr>
+              <td class="num">#${escapeHtml(t.trade_id)}</td>
+              <td><strong style="cursor:pointer;color:var(--accent);" onclick="openPairChart('${escapeHtml(t.pair)}')">${escapeHtml(t.pair)}</strong></td>
+              <td><span class="badge ${t.is_short ? "badge-red" : "badge-green"}">${dir}</span></td>
+              <td class="num">${fmtMoney(t.stake_amount, stakeCurrency, 2)}</td>
+              <td class="num">${fmtNum(t.open_rate, 6)}</td>
+              <td class="num">${fmtNum(t.current_rate, 6)}</td>
+              <td class="num ${cls}"><strong>${pAbs >= 0 ? "+" : ""}${fmtMoney(pAbs, stakeCurrency, 2)}</strong> (${fmtPct(pPct)})</td>
+              <td>${fmtDate(t.open_date)}</td>
+              <td>
+                <button class="btn-amber btn-sm" onclick="lockPair('${escapeHtml(t.pair)}')">Kunci</button>
+                <button class="btn-red btn-sm" onclick="forceExit(${Number(t.trade_id)}, '${escapeHtml(t.pair)}')">Tutup</button>
+              </td>
+            </tr>`;
+          }).join("");
+        }
+
+        // Closed Trades
+        closedTradesCache = (closedRes.trades || []).slice().reverse();
+        renderClosedTrades();
+
+        // Daily Report
+        const dailyRows = (dailyRes.data || []).slice().reverse();
+        $("dailyCountLabel").textContent = `${dailyRows.length} hari`;
+        if (dailyRows.length === 0) {
+          $("dailyBody").innerHTML = `<tr><td colspan="3" class="empty">Belum ada data harian.</td></tr>`;
+        } else {
+          $("dailyBody").innerHTML = dailyRows.map((d) => {
+            const p = Number(d.abs_profit ?? 0);
+            return `<tr>
+              <td>${escapeHtml(d.date)}</td>
+              <td class="num">${escapeHtml(d.trade_count ?? 0)}</td>
+              <td class="num ${p >= 0 ? "pos" : "neg"}"><strong>${p >= 0 ? "+" : ""}${fmtMoney(p, stakeCurrency, 2)}</strong></td>
+            </tr>`;
+          }).join("");
+        }
+
+        // Performance per pair
+        const perfArr = Array.isArray(perfRes) ? perfRes : [];
+        $("perfCountLabel").textContent = `${perfArr.length} koin`;
+        if (perfArr.length === 0) {
+          $("perfBody").innerHTML = `<tr><td colspan="4" class="empty">Belum ada performa koin.</td></tr>`;
+        } else {
+          $("perfBody").innerHTML = perfArr.map((p) => {
+            const abs = Number(p.profit_abs ?? 0);
+            const pct = Number(p.profit ?? 0);
+            const cls = abs >= 0 ? "pos" : "neg";
+            return `<tr>
+              <td><strong>${escapeHtml(p.pair)}</strong></td>
+              <td class="num">${escapeHtml(p.count ?? 0)}</td>
+              <td class="num ${cls}">${fmtPct(pct)}</td>
+              <td class="num ${cls}"><strong>${abs >= 0 ? "+" : ""}${fmtMoney(abs, stakeCurrency, 2)}</strong></td>
+            </tr>`;
+          }).join("");
+        }
+
+        // Locks
+        const locks = locksRes.locks || [];
+        $("locksCountLabel").textContent = `${locks.length} terkunci`;
+        if (locks.length === 0) {
+          $("locksBody").innerHTML = `<tr><td colspan="6" class="empty">Tidak ada koin yang dikunci.</td></tr>`;
+        } else {
+          $("locksBody").innerHTML = locks.map((l) => `<tr>
+            <td class="num">#${escapeHtml(l.id)}</td>
+            <td><strong>${escapeHtml(l.pair)}</strong></td>
+            <td>${escapeHtml(l.side || "*")}</td>
+            <td>${fmtDate(l.lock_end_time)}</td>
+            <td>${escapeHtml(l.reason || "-")}</td>
+            <td><button class="btn-green btn-sm" onclick="unlockPair(${Number(l.id)}, '${escapeHtml(l.pair)}')">Buka Kunci</button></td>
+          </tr>`).join("");
+        }
+
+        // Pairlist
+        const pairs = whitelist.whitelist || [];
+        knownPairs = pairs;
+        ensurePairOptions(pairs);
+        $("pairCountLabel").textContent = `${pairs.length} koin`;
+        if (pairs.length === 0) {
+          $("pairGrid").innerHTML = `<div class="empty">Daftar koin kosong.</div>`;
+        } else {
+          $("pairGrid").innerHTML = pairs.map((p) => `
+            <div class="pair-item">
+              <strong>${escapeHtml(p)}</strong>
+              <div class="pair-actions">
+                <button class="btn-sm" onclick="openPairChart('${escapeHtml(p)}')">Grafik</button>
+                <button class="btn-amber btn-sm" onclick="lockPair('${escapeHtml(p)}')">Kunci</button>
+                <button class="btn-primary btn-sm" onclick="forceEnter('${escapeHtml(p)}')">Entry</button>
+              </div>
+            </div>
+          `).join("");
+        }
+
+        // Logs
+        logsCache = (logsRes.logs || []).slice().reverse();
+        renderLogs();
+
+        if (!chartTfInitialized && config.timeframe) {
+          defaultTimeframe = config.timeframe;
+          const tfSel = $("chartTf");
+          if ([...tfSel.options].some((o) => o.value === config.timeframe)) tfSel.value = config.timeframe;
+          chartTfInitialized = true;
+        }
+
+        if (activeTab === "chart") loadChart(true);
+        if (activeTab === "stats") drawEquityChart();
+
+        $("lastUpdate").textContent = `Diperbarui: ${new Date().toLocaleTimeString("id-ID")}`;
+        if (manual) showToast("Data berhasil diperbarui.");
+      } catch (err) {
+        if (err.message !== "Unauthorized") {
+          setConnectionStatus(false, "Terputus / Cek VPN");
+          if (manual) showToast(`Gagal memuat data: ${err.message}`, true);
+        }
+      }
+    }
+
+    // ===== Chart (Zero-dependency Canvas Candlestick) =====
+    function ensurePairOptions(pairs) {
+      const sel = $("chartPair");
+      const current = sel.value;
+      const existing = [...sel.options].map((o) => o.value);
+      if (existing.length === pairs.length && existing.every((v, i) => v === pairs[i])) return;
+      sel.innerHTML = pairs.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+      if (current && pairs.includes(current)) sel.value = current;
+      else if (pairs.length > 0) sel.value = pairs[0];
+    }
+
+    async function loadChart(silent = false) {
+      const pair = $("chartPair").value || knownPairs[0];
+      if (!pair) {
+        $("chartStatus").textContent = "Daftar koin belum tersedia.";
+        $("chartStatus").classList.remove("hidden");
+        return;
+      }
+      const tf = $("chartTf").value || defaultTimeframe || "5m";
+      const limit = Number($("chartLimit").value) || 100;
+      if (!silent) {
+        $("chartStatus").textContent = `Memuat grafik ${pair} (${tf})...`;
+        $("chartStatus").classList.remove("hidden");
+      }
+      try {
+        const res = await api(`/pair_candles?pair=${encodeURIComponent(pair)}&timeframe=${encodeURIComponent(tf)}&limit=${limit}`);
+        const cols = res.columns || [];
+        const idx = (name) => cols.indexOf(name);
+        const iDate = idx("date"), iO = idx("open"), iH = idx("high"), iL = idx("low"), iC = idx("close"), iV = idx("volume");
+        const iBBu = idx("bb_upperband"), iBBm = idx("bb_middleband"), iBBl = idx("bb_lowerband");
+        const iTema = idx("tema"), iRsi = idx("rsi");
+        const iEL = idx("enter_long"), iES = idx("enter_short"), iXL = idx("exit_long"), iXS = idx("exit_short");
+
+        chartCandles = (res.data || []).map((row) => ({
+          date: row[iDate],
+          open: Number(row[iO]),
+          high: Number(row[iH]),
+          low: Number(row[iL]),
+          close: Number(row[iC]),
+          volume: Number(row[iV] ?? 0),
+          bbu: iBBu >= 0 && row[iBBu] != null ? Number(row[iBBu]) : null,
+          bbm: iBBm >= 0 && row[iBBm] != null ? Number(row[iBBm]) : null,
+          bbl: iBBl >= 0 && row[iBBl] != null ? Number(row[iBBl]) : null,
+          tema: iTema >= 0 && row[iTema] != null ? Number(row[iTema]) : null,
+          rsi: iRsi >= 0 && row[iRsi] != null ? Number(row[iRsi]) : null,
+          enterLong: iEL >= 0 && Number(row[iEL]) === 1,
+          enterShort: iES >= 0 && Number(row[iES]) === 1,
+          exitLong: iXL >= 0 && Number(row[iXL]) === 1,
+          exitShort: iXS >= 0 && Number(row[iXS]) === 1
+        }));
+        chartPairLoaded = `${pair} (${tf})`;
+        if (chartCandles.length === 0) {
+          $("chartStatus").textContent = `Data candle belum tersedia untuk ${pair} (${tf}).`;
+          $("chartStatus").classList.remove("hidden");
+        } else {
+          $("chartStatus").classList.add("hidden");
+          updateOhlcBar(chartCandles.length - 1);
+          drawChart();
+        }
+      } catch (err) {
+        $("chartStatus").textContent = `Gagal memuat grafik: ${err.message}`;
+        $("chartStatus").classList.remove("hidden");
+      }
+    }
+
+    function updateOhlcBar(i) {
+      if (!chartCandles.length) return;
+      const c = chartCandles[Math.max(0, Math.min(i, chartCandles.length - 1))];
+      const up = c.close >= c.open;
+      const color = up ? "#4ade80" : "#f87171";
+      const d = new Date(c.date);
+      const ts = Number.isNaN(d.getTime()) ? c.date : d.toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+      const rsiText = c.rsi != null ? `<span>RSI: <strong>${c.rsi.toFixed(1)}</strong></span>` : "";
+      $("chartOhlc").innerHTML =
+        `<span><strong>${escapeHtml(chartPairLoaded)}</strong></span>` +
+        `<span>${escapeHtml(ts)}</span>` +
+        `<span>O: <strong style="color:${color}">${fmtNum(c.open, 6)}</strong></span>` +
+        `<span>H: <strong style="color:${color}">${fmtNum(c.high, 6)}</strong></span>` +
+        `<span>L: <strong style="color:${color}">${fmtNum(c.low, 6)}</strong></span>` +
+        `<span>C: <strong style="color:${color}">${fmtNum(c.close, 6)}</strong></span>` +
+        `<span>Vol: <strong>${fmtNum(c.volume, 2)}</strong></span>` +
+        rsiText;
+    }
+
+    function drawChart() {
+      const canvas = $("candleCanvas");
+      if (!canvas || !chartCandles.length) return;
+      const dpr = window.devicePixelRatio || 1;
+      const cssW = canvas.clientWidth || 800;
+      const cssH = canvas.clientHeight || 470;
+      if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
+
+      const showBB = $("chkBB").checked;
+      const showTema = $("chkTema").checked;
+      const showEntry = $("chkEntryLine").checked;
+      const showVol = $("chkVol").checked;
+      const showRsi = $("chkRsi").checked && chartCandles.some((c) => c.rsi != null);
+      const showSignals = $("chkSignals").checked;
+      const currentPair = $("chartPair").value;
+      const matchingTrades = showEntry ? openTradesCache.filter((t) => t.pair === currentPair) : [];
+
+      const padLeft = 10, padRight = 82, padTop = 14, padBottom = 26;
+      const plotW = Math.max(100, cssW - padLeft - padRight);
+      const totalH = cssH - padTop - padBottom;
+      const gap = 10;
+
+      const volH = showVol ? Math.round(totalH * 0.16) : 0;
+      const rsiH = showRsi ? Math.round(totalH * 0.18) : 0;
+      const priceH = totalH - volH - rsiH - (showVol ? gap : 0) - (showRsi ? gap : 0);
+
+      const priceTop = padTop;
+      const volTop = priceTop + priceH + (showVol ? gap : 0);
+      const rsiTop = volTop + volH + (showRsi ? gap : 0);
+
+      let minP = Infinity, maxP = -Infinity, maxV = 0;
+      chartCandles.forEach((c) => {
+        if (c.low < minP) minP = c.low;
+        if (c.high > maxP) maxP = c.high;
+        if (showBB && c.bbl != null && c.bbl < minP) minP = c.bbl;
+        if (showBB && c.bbu != null && c.bbu > maxP) maxP = c.bbu;
+        if (c.volume > maxV) maxV = c.volume;
+      });
+      matchingTrades.forEach((t) => {
+        const er = Number(t.open_rate);
+        if (er > 0) {
+          if (er < minP) minP = er;
+          if (er > maxP) maxP = er;
+        }
+      });
+      if (!Number.isFinite(minP) || !Number.isFinite(maxP)) return;
+      const padP = (maxP - minP) * 0.06 || minP * 0.01 || 1;
+      minP -= padP; maxP += padP;
+      const pRange = maxP - minP;
+
+      const yPrice = (p) => priceTop + ((maxP - p) / pRange) * priceH;
+      const n = chartCandles.length;
+      const step = plotW / n;
+      const bodyW = Math.max(2, Math.min(12, step * 0.65));
+      const xAt = (i) => padLeft + step * i + step / 2;
+
+      // Grid & price axis
+      ctx.strokeStyle = "#1c2633";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#8b9bb0";
+      ctx.font = "11px Sora, sans-serif";
+      ctx.textAlign = "left";
+      for (let g = 0; g <= 5; g++) {
+        const val = maxP - (pRange * g) / 5;
+        const y = Math.round(priceTop + (priceH * g) / 5) + 0.5;
+        ctx.beginPath(); ctx.moveTo(padLeft, y); ctx.lineTo(padLeft + plotW, y); ctx.stroke();
+        ctx.fillText(val >= 100 ? val.toFixed(1) : val.toFixed(4), padLeft + plotW + 6, y + 4);
+      }
+
+      function drawLine(getter, color, width = 1.2, dash = []) {
+        ctx.save();
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+        ctx.beginPath();
+        let started = false;
+        chartCandles.forEach((c, i) => {
+          const v = getter(c);
+          if (v == null || Number.isNaN(v)) { started = false; return; }
+          const x = xAt(i), y = yPrice(v);
+          if (!started) { ctx.moveTo(x, y); started = true; } else { ctx.lineTo(x, y); }
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (showBB) {
+        drawLine((c) => c.bbu, "rgba(56, 189, 248, 0.55)", 1);
+        drawLine((c) => c.bbm, "rgba(245, 158, 11, 0.65)", 1, [4, 3]);
+        drawLine((c) => c.bbl, "rgba(56, 189, 248, 0.55)", 1);
+      }
+      if (showTema) drawLine((c) => c.tema, "#c084fc", 1.4);
+
+      // Candles
+      chartCandles.forEach((c, i) => {
+        const x = xAt(i);
+        const col = c.close >= c.open ? "#22c55e" : "#ef4444";
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, yPrice(c.high)); ctx.lineTo(x, yPrice(c.low)); ctx.stroke();
+        const yO = yPrice(c.open), yC = yPrice(c.close);
+        ctx.fillRect(x - bodyW / 2, Math.min(yO, yC), bodyW, Math.max(1.5, Math.abs(yC - yO)));
+
+        if (showSignals) {
+          if (c.enterLong) {
+            const sy = yPrice(c.low) + 10;
+            ctx.fillStyle = "#22c55e";
+            ctx.beginPath(); ctx.moveTo(x, sy - 6); ctx.lineTo(x - 5, sy + 3); ctx.lineTo(x + 5, sy + 3); ctx.closePath(); ctx.fill();
+          }
+          if (c.enterShort) {
+            const sy = yPrice(c.high) - 10;
+            ctx.fillStyle = "#ef4444";
+            ctx.beginPath(); ctx.moveTo(x, sy + 6); ctx.lineTo(x - 5, sy - 3); ctx.lineTo(x + 5, sy - 3); ctx.closePath(); ctx.fill();
+          }
+          if (c.exitLong || c.exitShort) {
+            const sy = c.exitLong ? yPrice(c.high) - 10 : yPrice(c.low) + 10;
+            ctx.fillStyle = "#f59e0b";
+            ctx.beginPath(); ctx.arc(x, sy, 3.5, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      });
+
+      // Open trade entry lines
+      matchingTrades.forEach((t) => {
+        const er = Number(t.open_rate);
+        if (!er) return;
+        const ey = Math.round(yPrice(er)) + 0.5;
+        ctx.save();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.moveTo(padLeft, ey); ctx.lineTo(padLeft + plotW, ey); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#0284c7";
+        ctx.fillRect(padLeft + plotW + 2, ey - 9, 76, 18);
+        ctx.fillStyle = "#fff";
+        ctx.font = "10px Sora, sans-serif";
+        ctx.fillText(`Entry ${er >= 100 ? er.toFixed(1) : er.toFixed(3)}`, padLeft + plotW + 6, ey + 3);
+        ctx.restore();
+      });
+
+      // Volume
+      if (showVol && maxV > 0) {
+        ctx.strokeStyle = "#1c2633";
+        ctx.beginPath(); ctx.moveTo(padLeft, volTop); ctx.lineTo(padLeft + plotW, volTop); ctx.stroke();
+        ctx.fillStyle = "#64748b";
+        ctx.fillText("VOL", padLeft + plotW + 6, volTop + 11);
+        chartCandles.forEach((c, i) => {
+          const x = xAt(i);
+          const vh = (c.volume / maxV) * (volH - 4);
+          ctx.fillStyle = c.close >= c.open ? "rgba(34,197,94,0.45)" : "rgba(239,68,68,0.45)";
+          ctx.fillRect(x - bodyW / 2, volTop + volH - vh, bodyW, vh);
+        });
+      }
+
+      // RSI
+      if (showRsi) {
+        const yRsi = (r) => rsiTop + ((100 - r) / 100) * rsiH;
+        ctx.strokeStyle = "#1c2633";
+        ctx.beginPath(); ctx.moveTo(padLeft, rsiTop); ctx.lineTo(padLeft + plotW, rsiTop); ctx.stroke();
+        [70, 30].forEach((lvl) => {
+          const ly = Math.round(yRsi(lvl)) + 0.5;
+          ctx.save();
+          ctx.strokeStyle = "rgba(139,155,176,0.35)"; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(padLeft, ly); ctx.lineTo(padLeft + plotW, ly); ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = "#64748b";
+          ctx.fillText(String(lvl), padLeft + plotW + 6, ly + 4);
+        });
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        let started = false;
+        chartCandles.forEach((c, i) => {
+          if (c.rsi == null) { started = false; return; }
+          const x = xAt(i), y = yRsi(c.rsi);
+          if (!started) { ctx.moveTo(x, y); started = true; } else { ctx.lineTo(x, y); }
+        });
+        ctx.stroke();
+      }
+
+      // Time axis
+      ctx.fillStyle = "#8b9bb0";
+      ctx.textAlign = "center";
+      const labelStep = Math.max(1, Math.floor(n / 6));
+      for (let i = 0; i < n; i += labelStep) {
+        const d = new Date(chartCandles[i].date);
+        if (Number.isNaN(d.getTime())) continue;
+        ctx.fillText(d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }), xAt(i), cssH - 8);
+      }
+
+      if (chartHoverIdx >= 0 && chartHoverIdx < n) {
+        const hx = Math.round(xAt(chartHoverIdx)) + 0.5;
+        ctx.save();
+        ctx.strokeStyle = "rgba(226, 232, 240, 0.35)"; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(hx, padTop); ctx.lineTo(hx, cssH - padBottom); ctx.stroke();
+        ctx.restore();
+      }
+      canvas._meta = { padLeft, plotW, n };
+    }
+
+    $("candleCanvas").addEventListener("mousemove", (e) => {
+      const canvas = e.currentTarget;
+      if (!canvas._meta || !chartCandles.length) return;
+      const rect = canvas.getBoundingClientRect();
+      const idx = Math.floor(((e.clientX - rect.left - canvas._meta.padLeft) / canvas._meta.plotW) * canvas._meta.n);
+      if (idx >= 0 && idx < canvas._meta.n && idx !== chartHoverIdx) {
+        chartHoverIdx = idx;
+        updateOhlcBar(idx);
+        drawChart();
+      }
+    });
+    $("candleCanvas").addEventListener("mouseleave", () => {
+      chartHoverIdx = -1;
+      if (chartCandles.length) updateOhlcBar(chartCandles.length - 1);
+      drawChart();
+    });
+
+    $("btnLoadChart").addEventListener("click", () => loadChart());
+    $("chartPair").addEventListener("change", () => loadChart());
+    $("chartTf").addEventListener("change", () => loadChart());
+    $("chartLimit").addEventListener("change", () => loadChart());
+    ["chkBB", "chkTema", "chkEntryLine", "chkVol", "chkRsi", "chkSignals"].forEach((id) => {
+      $(id).addEventListener("change", () => drawChart());
+    });
+    $("closedSearch").addEventListener("input", renderClosedTrades);
+    $("closedFilter").addEventListener("change", renderClosedTrades);
+    $("btnExportCsv").addEventListener("click", exportClosedCsv);
+    $("logLevel").addEventListener("change", renderLogs);
+    $("logSearch").addEventListener("input", renderLogs);
+    window.addEventListener("resize", () => {
+      if (activeTab === "chart" && chartCandles.length) drawChart();
+      if (activeTab === "stats") drawEquityChart();
+    });
+
+    function startApp() {
+      $("loginView").classList.add("hidden");
+      $("appView").classList.remove("hidden");
+      $("freqUiLink").href = `${location.protocol}//${location.hostname}:8085`;
+      if (!localStorage.getItem(NOTICE_KEY)) $("securityBanner").classList.remove("hidden");
+      refreshAll();
+      if (timerId) clearInterval(timerId);
+      timerId = setInterval(() => {
+        if ($("autoRefresh").checked) refreshAll();
+      }, 5000);
+    }
+
+    if (token) startApp();
+    else showLogin();
+  </script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+services:
+  freqtrade:
+    image: ${FT_IMAGE:-freqtradeorg/freqtrade:stable}
+    restart: unless-stopped
+    container_name: ${FT_CONTAINER_NAME:-freqtrade}
+    volumes:
+      # Path relatif agar 100% portable saat dicopy ke PC lain
+      - "./user_data:/freqtrade/user_data"
+    ports:
+      # Default port 8085 (localhost saja) agar tidak bentrok dengan Laragon (8080)
+      - "127.0.0.1:${FT_PORT:-8085}:8080"
+    command: >
+      trade
+      --logfile /freqtrade/user_data/logs/freqtrade.log
+      --db-url sqlite:////freqtrade/user_data/tradesv3.sqlite
+      --config /freqtrade/user_data/config.json
+      --strategy ${FT_STRATEGY:-SampleStrategy}
+
+  dashboard:
+    image: nginx:alpine
+    restart: unless-stopped
+    container_name: ${FT_CONTAINER_NAME:-freqtrade}-dashboard
+    depends_on:
+      - freqtrade
+    volumes:
+      - "./dashboard/index.html:/usr/share/nginx/html/index.html:ro"
+      - "./dashboard/nginx.conf:/etc/nginx/conf.d/default.conf:ro"
+    ports:
+      # Dashboard Bahasa Indonesia (bebas CORS, 100% portable)
+      - "127.0.0.1:${DASHBOARD_PORT:-8086}:80"
+
+  telegram-id:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    container_name: ${FT_CONTAINER_NAME:-freqtrade}-telegram-id
+    depends_on:
+      - freqtrade
+    environment:
+      FT_CONFIG_PATH: /app/config.json
+      FT_API_BASE: http://freqtrade:8080/api/v1
+      POLL_INTERVAL: "6"
+    volumes:
+      - "./telegram-id/notifier.py:/app/notifier.py:ro"
+      - "./user_data/config.json:/app/config.json:ro"
+    command: python -u /app/notifier.py
