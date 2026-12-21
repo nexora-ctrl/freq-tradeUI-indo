@@ -3,9 +3,12 @@ services:
     image: ${FT_IMAGE:-freqtradeorg/freqtrade:stable}
     restart: unless-stopped
     container_name: ${FT_CONTAINER_NAME:-freqtrade}
+    environment:
+      PYTHONPATH: /freqtrade
     volumes:
       # Path relatif agar 100% portable saat dicopy ke PC lain
       - "./user_data:/freqtrade/user_data"
+      - "./aquila:/freqtrade/aquila:ro"
     ports:
       # Default port 8085 (localhost saja) agar tidak bentrok dengan Laragon (8080)
       - "127.0.0.1:${FT_PORT:-8085}:8080"
@@ -14,7 +17,7 @@ services:
       --logfile /freqtrade/user_data/logs/freqtrade.log
       --db-url sqlite:////freqtrade/user_data/tradesv3.sqlite
       --config /freqtrade/user_data/config.json
-      --strategy ${FT_STRATEGY:-SampleStrategy}
+      --strategy ${FT_STRATEGY:-AquilaStrategy}
 
   dashboard:
     image: nginx:alpine

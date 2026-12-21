@@ -315,6 +315,70 @@
       background: rgba(11, 15, 20, 0.85);
     }
 
+    /* Help button & Modal */
+    .btn-help {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.12);
+      vertical-align: middle;
+      margin-left: 6px;
+    }
+    .btn-help:hover { background: rgba(56, 189, 248, 0.25); border-color: var(--accent); }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 12, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 200;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    .modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-title { font-size: 15px; font-weight: 700; }
+    .modal-body { padding: 16px 18px; font-size: 13px; color: var(--text); }
+    .help-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .help-item:last-child { margin-bottom: 0; }
+    .help-item h4 { margin: 0 0 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+    .help-item p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+    .modal-foot {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+    }
+
     /* Toast */
     .toast {
       position: fixed;
@@ -442,7 +506,7 @@
                 <th>Harga Kini</th>
                 <th>Profit / Rugi</th>
                 <th>Waktu Buka</th>
-                <th>Aksi</th>
+                <th>Aksi <button type="button" class="btn-help" title="Keterangan tombol Kunci &amp; Tutup" onclick="openHelpModal()">?</button></th>
               </tr>
             </thead>
             <tbody id="openTradesBody">
@@ -615,7 +679,7 @@
 
         <section class="panel">
           <div class="panel-head">
-            <span class="panel-title">Daftar Koin Dipantau (Whitelist)</span>
+            <span class="panel-title">Daftar Koin Dipantau (Whitelist) <button type="button" class="btn-help" title="Keterangan tombol aksi" onclick="openHelpModal()">?</button></span>
             <span class="meta" id="pairCountLabel">0 koin</span>
           </div>
           <div id="pairGrid" class="pair-grid">
@@ -645,6 +709,32 @@
     </main>
   </div>
 
+  <div id="helpModal" class="modal-backdrop hidden" onclick="if (event.target === this) closeHelpModal()">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+      <div class="modal-head">
+        <span id="helpModalTitle" class="modal-title">Keterangan Tombol Aksi</span>
+        <button type="button" class="btn-sm" onclick="closeHelpModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-item">
+          <h4><span class="badge badge-amber">Kunci</span> Larang Entry Baru Sementara (Lock)</h4>
+          <p>Melarang bot membuka posisi baru pada koin tersebut selama beberapa jam yang Anda tentukan (misalnya <strong>6 jam</strong>). <strong>Tidak menutup</strong> posisi yang sudah terbuka. Cocok saat koin sedang sangat liar atau agar bot tidak langsung masuk lagi ke koin yang baru rugi. Bisa dilepas kapan saja lewat tombol <strong>Buka Kunci</strong> di tab <strong>Koin &amp; Locks</strong>.</p>
+        </div>
+        <div class="help-item">
+          <h4><span class="badge badge-red">Tutup</span> Akhiri Posisi Sekarang (Force Exit)</h4>
+          <p>Langsung menutup posisi yang sedang aktif saat itu juga tanpa menunggu stoploss atau sinyal keluar dari strategi. Cocok jika Anda ingin langsung mengamankan profit atau memotong rugi secara manual.</p>
+        </div>
+        <div class="help-item">
+          <h4><span class="badge badge-blue">Entry</span> Buka Posisi Manual (Force Entry)</h4>
+          <p>Memerintahkan bot membuka posisi <strong>LONG</strong> atau <strong>SHORT</strong> secara manual. Hanya berjalan jika <code>force_entry_enable: true</code> di <code>config.json</code>.</p>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-primary btn-sm" onclick="closeHelpModal()">Mengerti</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script>
@@ -665,6 +755,18 @@
     let chartTfInitialized = false;
 
     const $ = (id) => document.getElementById(id);
+
+    function openHelpModal() {
+      $("helpModal").classList.remove("hidden");
+    }
+    function closeHelpModal() {
+      $("helpModal").classList.add("hidden");
+    }
+    window.openHelpModal = openHelpModal;
+    window.closeHelpModal = closeHelpModal;
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeHelpModal();
+    });
 
     function showToast(msg, isError = false) {
       const el = $("toast");

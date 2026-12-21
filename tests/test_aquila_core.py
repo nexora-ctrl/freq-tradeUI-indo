@@ -1,0 +1,105 @@
+"""Unit tests inti AQUILA v0.1 (risk, sizing, cluster, conflict filter)."""
+
+import unittest
+import pandas as pd
+
+from aquila.config import DEFAULT_PARAMS, PAIR_UNIVERSE
+from aquila.portfolio.correlation import count_open_in_cluster, get_cluster
+from aquila.risk.position_sizing import calculate_position_size, score_to_steps
+from aquila.risk.risk_manager import PortfolioSnapshot, evaluate_entry_veto
+from aquila.risk.stoploss_policy import compute_stop_distance_fraction
+from aquila.signals.conflict_filter import resolve_signal_side
+
+
+class TestAquilaCore(unittest.TestCase):
+    def test_pair_universe_is_btc_plus_15(self):
+        self.assertEqual(len(PAIR_UNIVERSE), 16)
+        self.assertIn("BTC/USDT:USDT", PAIR_UNIVERSE)
+
+    def test_stop_distance_fraction_clamped(self):
+        self.assertAlmostEqual(compute_stop_distance_fraction(100, 10000), 0.018, places=4)
+        self.assertEqual(compute_stop_distance_fraction(1, 10000), DEFAULT_PARAMS.min_stop_fraction)
+        self.assertEqual(compute_stop_distance_fraction(5000, 10000), DEFAULT_PARAMS.max_stop_fraction)
+
+    def test_sizing_approved_within_risk_and_margin_cap(self):
+        res = calculate_position_size(
+            equity=500.0,
+            stop_fraction=0.015,
+            score=80.0,
+            min_notional=5.0,
+            used_margin=0.0,
+        )
+        self.assertTrue(res.approved)
+        self.assertLessEqual(res.leverage, 3.0)
+        self.assertLessEqual(res.stake_margin, 100.0)
+        # Risk budget = 500 * 0.0025 = 1.25
+        self.assertAlmostEqual(res.risk_budget, 1.25, places=2)
+
+    def test_sizing_skips_when_min_notional_exceeds_risk_cap(self):
+        # Stop 5% + buffer 0.15% = 5.15% -> risk cap notional = 1.25 / 0.0515 = 24.27
+        # Jika min_notional = 50 -> WAJIB REJECT (tidak boleh menaikkan risiko)
+        res = calculate_position_size(
+            equity=500.0,
+            stop_fraction=0.05,
+            score=95.0,
+            min_notional=50.0,
+            used_margin=0.0,
+        )
+        self.assertFalse(res.approved)
+        self.assertIn("MIN_NOTIONAL_EXCEEDS_RISK_CAP", res.reason)
+
+    def test_score_to_steps_bounds(self):
+        self.assertEqual(score_to_steps(50.0), 0)
+        self.assertEqual(score_to_steps(60.0), 0)
+        self.assertEqual(score_to_steps(100.0), 200)
+
+    def test_risk_veto_rules(self):
+        ok, _ = evaluate_entry_veto(PortfolioSnapshot(2, 20.0, 500.0, 0.0, 0.0, 1, 60.0))
+        self.assertTrue(ok)
+
+        # Daily loss limit 2%
+        ok, reason = evaluate_entry_veto(PortfolioSnapshot(2, 20.0, 500.0, -0.025, 0.02, 1, 60.0))
+        self.assertFalse(ok)
+        self.assertIn("DAILY_LOSS_LIMIT", reason)
+
+        # Drawdown halt 8%
+        ok, reason = evaluate_entry_veto(PortfolioSnapshot(2, 20.0, 500.0, 0.0, 0.085, 1, 60.0))
+        self.assertFalse(ok)
+        self.assertIn("TRADING_HALT_DRAWDOWN", reason)
+
+        # Max open trades 10
+        ok, reason = evaluate_entry_veto(PortfolioSnapshot(10, 50.0, 500.0, 0.0, 0.0, 1, 60.0))
+        self.assertFalse(ok)
+        self.assertIn("MAX_OPEN_TRADES", reason)
+
+        # Cluster limit 4
+        ok, reason = evaluate_entry_veto(PortfolioSnapshot(4, 30.0, 500.0, 0.0, 0.0, 4, 60.0))
+        self.assertFalse(ok)
+        self.assertIn("CLUSTER_LIMIT", reason)
+
+        # Margin cap $100
+        ok, reason = evaluate_entry_veto(PortfolioSnapshot(3, 100.0, 500.0, 0.0, 0.0, 1, 60.0))
+        self.assertFalse(ok)
+        self.assertIn("MARGIN_CAP_REACHED", reason)
+
+        # Data stale
+        ok, reason = evaluate_entry_veto(PortfolioSnapshot(1, 10.0, 500.0, 0.0, 0.0, 1, 1200.0))
+        self.assertFalse(ok)
+        self.assertIn("DATA_STALE", reason)
+
+    def test_cluster_counting(self):
+        self.assertEqual(get_cluster("BTC/USDT:USDT"), "btc_beta_major")
+        cnt = count_open_in_cluster("BTC/USDT:USDT", ["ETH/USDT:USDT", "SOL/USDT:USDT", "AVAX/USDT:USDT"])
+        self.assertEqual(cnt, 2)
+
+    def test_conflict_filter(self):
+        df = pd.DataFrame({
+            "score_long": [75.0, 72.0, 40.0, 50.0],
+            "score_short": [40.0, 68.0, 78.0, 45.0],
+        })
+        sides = resolve_signal_side(df).tolist()
+        self.assertEqual(sides, ["long", "no_trade", "short", "no_trade"])
+
+
+if __name__ == "__main__":
+    unittest.main()

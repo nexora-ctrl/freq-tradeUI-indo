@@ -24,8 +24,8 @@ set /p "DAYS=Berapa hari data historis yang ingin diunduh? [bawaan 30]: "
 if not defined DAYS set "DAYS=30"
 set /p "TF=Rentang waktu candle (contoh 5m, 15m, 1h)? [bawaan 5m]: "
 if not defined TF set "TF=5m"
-set /p "STRAT=Nama strategi [bawaan SampleStrategy]: "
-if not defined STRAT set "STRAT=SampleStrategy"
+set /p "STRAT=Nama strategi [bawaan AquilaStrategy]: "
+if not defined STRAT set "STRAT=AquilaStrategy"
 
 echo.
 echo [1/2] Mengunduh data historis %DAYS% hari (%TF%)...
