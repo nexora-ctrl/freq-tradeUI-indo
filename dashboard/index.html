@@ -141,6 +141,60 @@
 
     .container { max-width: 1320px; margin: 0 auto; padding: 20px; }
 
+    /* Hero Status Banner */
+    .hero-status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 16px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .hero-green { border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.08); color: #bbf7d0; }
+    .hero-amber { border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.08); color: #fde68a; }
+    .hero-red { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.12); color: #fecaca; }
+
+    /* Mode Switch */
+    .mode-switch {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .mode-switch button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+    .mode-switch button.active {
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Chart Legend */
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 8px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .simple-hide {}
+    body.simple-mode .simple-hide { display: none !important; }
+
     /* Security Banner */
     .notice-bar {
       display: flex;
@@ -228,6 +282,11 @@
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
     th { color: var(--muted); font-weight: 600; font-size: 12px; background: var(--surface-2); }
+    th.sortable { cursor: pointer; user-select: none; transition: color 0.15s; }
+    th.sortable:hover { color: var(--text); }
+    th.sortable.active { color: var(--accent); }
+    .sort-icon { display: inline-block; margin-left: 4px; font-size: 10px; opacity: 0.55; }
+    th.sortable.active .sort-icon { opacity: 1; }
     tr:last-child td { border-bottom: none; }
     .empty { padding: 26px; text-align: center; color: var(--muted); font-size: 13px; }
 
@@ -428,14 +487,23 @@
         <span id="exchangeBadge" class="badge badge-blue">-</span>
       </div>
       <div class="topbar-actions">
+        <div class="mode-switch" title="Pilih tampilan dashboard">
+          <button type="button" id="btnModeSimple" class="active" onclick="setUiMode('simple')">Sederhana</button>
+          <button type="button" id="btnModeFull" onclick="setUiMode('full')">Lengkap</button>
+        </div>
         <span id="lastUpdate" class="meta">Belum diperbarui</span>
-        <a id="freqUiLink" class="link-btn" href="http://localhost:8085" target="_blank" rel="noopener">FreqUI Asli</a>
+        <a id="freqUiLink" class="link-btn simple-hide" href="http://localhost:8085" target="_blank" rel="noopener">FreqUI Asli</a>
         <button id="logoutBtn" class="btn-sm">Keluar</button>
       </div>
     </header>
 
     <main class="container">
-      <div id="securityBanner" class="notice-bar hidden">
+      <div id="heroStatus" class="hero-status hero-amber">
+        <span class="dot dot-amber" id="heroDot"></span>
+        <span id="heroText">Sedang mengecek status bot dan koneksi ke exchange...</span>
+      </div>
+
+      <div id="securityBanner" class="notice-bar hidden simple-hide">
         <span><strong>Pengingat Keamanan:</strong> Sebelum beralih ke uang asli (Live), ganti password API default di <code>config.json</code>, revoke token Telegram jika pernah dibagikan, dan jalankan <code>06. Backup Data.bat</code>.</span>
         <button class="btn-sm" id="btnDismissNotice">Tutup</button>
       </div>
@@ -443,15 +511,21 @@
       <section class="controls">
         <div class="control-group">
           <button id="btnStart" class="btn-green">Mulai Bot</button>
-          <button id="btnPause" class="btn-amber">Jeda Entry Baru</button>
+          <button id="btnPause" class="btn-amber">Jeda Transaksi Baru</button>
           <button id="btnStop" class="btn-red">Hentikan Bot</button>
-          <button id="btnReload">Muat Ulang Config</button>
+          <button id="btnReload" class="simple-hide">Muat Ulang Config</button>
+          <button type="button" class="btn-help" title="Arti tombol Mulai, Jeda, dan Hentikan" onclick="openHelpModal('controls')">?</button>
         </div>
         <div class="control-group">
           <label class="meta" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
             <input type="checkbox" id="autoRefresh" checked />
-            Auto-refresh (5 detik)
+            Update Otomatis
           </label>
+          <select id="refreshSpeed" title="Kecepatan update">
+            <option value="1000" selected>Real-time (1 detik)</option>
+            <option value="2000">Cepat (2 detik)</option>
+            <option value="5000">Normal (5 detik)</option>
+          </select>
           <button id="btnRefresh" class="btn-sm">Segarkan</button>
         </div>
       </section>
@@ -468,7 +542,7 @@
           <div class="card-sub num" id="cardProfitPct">-</div>
         </div>
         <div class="card">
-          <div class="card-label">Performa Transaksi</div>
+          <div class="card-label">Persentase Menang</div>
           <div class="card-value num" id="cardWinRate">-</div>
           <div class="card-sub" id="cardWinLoss">Menang: 0 | Kalah: 0</div>
         </div>
@@ -481,11 +555,11 @@
 
       <nav class="tabs">
         <button class="tab active" data-tab="open">Posisi Aktif</button>
-        <button class="tab" data-tab="chart">Grafik (Chart)</button>
-        <button class="tab" data-tab="stats">Laporan &amp; Statistik</button>
+        <button class="tab" data-tab="chart">Grafik Harga</button>
+        <button class="tab" data-tab="stats">Laporan Profit</button>
         <button class="tab" data-tab="closed">Riwayat Transaksi</button>
-        <button class="tab" data-tab="pairs">Koin &amp; Locks</button>
-        <button class="tab" data-tab="logs">Log Bot</button>
+        <button class="tab" data-tab="pairs">Daftar Koin &amp; Blokir</button>
+        <button class="tab simple-hide" data-tab="logs">Log Bot</button>
       </nav>
 
       <!-- Tab: Open Trades -->
@@ -497,15 +571,15 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr>
-                <th>ID</th>
-                <th>Koin (Pair)</th>
-                <th>Arah</th>
-                <th>Modal</th>
-                <th>Harga Masuk</th>
-                <th>Harga Kini</th>
-                <th>Profit / Rugi</th>
-                <th>Waktu Buka</th>
+              <tr id="openTradesHeader">
+                <th class="sortable" data-sort="trade_id">ID <span class="sort-icon">⇅</span></th>
+                <th class="sortable" data-sort="pair">Koin (Pair) <span class="sort-icon">⇅</span></th>
+                <th class="sortable" data-sort="is_short">Arah <span class="sort-icon">⇅</span></th>
+                <th class="sortable" data-sort="stake_amount">Modal <span class="sort-icon">⇅</span></th>
+                <th class="sortable" data-sort="open_rate">Harga Masuk <span class="sort-icon">⇅</span></th>
+                <th class="sortable" data-sort="current_rate">Harga Kini <span class="sort-icon">⇅</span></th>
+                <th class="sortable" data-sort="profit_abs">Profit / Rugi <span class="sort-icon">⇅</span></th>
+                <th class="sortable active" data-sort="open_date">Waktu Buka <span class="sort-icon">▼</span></th>
                 <th>Aksi <button type="button" class="btn-help" title="Keterangan tombol Kunci &amp; Tutup" onclick="openHelpModal()">?</button></th>
               </tr>
             </thead>
@@ -540,7 +614,7 @@
             <button id="btnLoadChart" class="btn-primary btn-sm">Muat Grafik</button>
           </div>
         </div>
-        <div class="chart-toggles">
+        <div class="chart-toggles simple-hide">
           <label><input type="checkbox" id="chkBB" checked /> Bollinger Bands</label>
           <label><input type="checkbox" id="chkTema" checked /> TEMA</label>
           <label><input type="checkbox" id="chkEntryLine" checked /> Garis Harga Entry</label>
@@ -549,11 +623,17 @@
           <label><input type="checkbox" id="chkSignals" checked /> Sinyal Beli/Jual</label>
         </div>
         <div class="chart-ohlc num" id="chartOhlc">
-          Arahkan kursor ke grafik untuk melihat detail harga (OHLCV).
+          Arahkan kursor ke grafik untuk melihat detail harga (Buka, Tinggi, Rendah, Tutup).
         </div>
         <div class="chart-box">
           <canvas id="candleCanvas"></canvas>
           <div id="chartStatus" class="chart-empty hidden">Memuat data grafik...</div>
+        </div>
+        <div class="chart-legend">
+          <span class="legend-item"><span style="color:#22c55e;">▲</span> Sinyal NAIK (Long)</span>
+          <span class="legend-item"><span style="color:#ef4444;">▼</span> Sinyal TURUN (Short)</span>
+          <span class="legend-item"><span style="color:#f59e0b;">●</span> Sinyal Keluar</span>
+          <span class="legend-item"><span style="color:#38bdf8;">---</span> Harga Masuk Posisi Aktif</span>
         </div>
       </section>
 
@@ -561,8 +641,8 @@
       <div class="hidden" id="tab-stats">
         <section class="panel">
           <div class="panel-head">
-            <span class="panel-title">Grafik Pertumbuhan Profit (Equity Curve)</span>
-            <span class="meta" id="equityMeta">Akumulasi transaksi tertutup</span>
+            <span class="panel-title">Grafik Naik-Turun Profit</span>
+            <span class="meta" id="equityMeta">Akumulasi transaksi selesai</span>
           </div>
           <div class="chart-box" style="padding:12px;">
             <canvas id="equityCanvas"></canvas>
@@ -715,20 +795,7 @@
         <span id="helpModalTitle" class="modal-title">Keterangan Tombol Aksi</span>
         <button type="button" class="btn-sm" onclick="closeHelpModal()">✕</button>
       </div>
-      <div class="modal-body">
-        <div class="help-item">
-          <h4><span class="badge badge-amber">Kunci</span> Larang Entry Baru Sementara (Lock)</h4>
-          <p>Melarang bot membuka posisi baru pada koin tersebut selama beberapa jam yang Anda tentukan (misalnya <strong>6 jam</strong>). <strong>Tidak menutup</strong> posisi yang sudah terbuka. Cocok saat koin sedang sangat liar atau agar bot tidak langsung masuk lagi ke koin yang baru rugi. Bisa dilepas kapan saja lewat tombol <strong>Buka Kunci</strong> di tab <strong>Koin &amp; Locks</strong>.</p>
-        </div>
-        <div class="help-item">
-          <h4><span class="badge badge-red">Tutup</span> Akhiri Posisi Sekarang (Force Exit)</h4>
-          <p>Langsung menutup posisi yang sedang aktif saat itu juga tanpa menunggu stoploss atau sinyal keluar dari strategi. Cocok jika Anda ingin langsung mengamankan profit atau memotong rugi secara manual.</p>
-        </div>
-        <div class="help-item">
-          <h4><span class="badge badge-blue">Entry</span> Buka Posisi Manual (Force Entry)</h4>
-          <p>Memerintahkan bot membuka posisi <strong>LONG</strong> atau <strong>SHORT</strong> secara manual. Hanya berjalan jika <code>force_entry_enable: true</code> di <code>config.json</code>.</p>
-        </div>
-      </div>
+      <div class="modal-body" id="helpModalBody"></div>
       <div class="modal-foot">
         <button type="button" class="btn-primary btn-sm" onclick="closeHelpModal()">Mengerti</button>
       </div>
@@ -739,14 +806,22 @@
 
   <script>
     const TOKEN_KEY = "ft_id_access_token";
+    const REFRESH_KEY = "ft_id_refresh_token";
     const NOTICE_KEY = "ft_id_hide_security_notice";
+    const UI_MODE_KEY = "ft_id_ui_mode";
     let token = localStorage.getItem(TOKEN_KEY) || "";
+    let refreshToken = localStorage.getItem(REFRESH_KEY) || "";
+    let refreshPromise = null;
     let stakeCurrency = "USDT";
     let timerId = null;
+    let tickCount = 0;
+    let isFetchingFast = false;
+    let isFetchingFull = false;
     let activeTab = "open";
     let defaultTimeframe = "5m";
     let knownPairs = [];
     let openTradesCache = [];
+    let openSort = { key: "open_date", dir: "desc" };
     let closedTradesCache = [];
     let logsCache = [];
     let chartCandles = [];
@@ -756,7 +831,48 @@
 
     const $ = (id) => document.getElementById(id);
 
-    function openHelpModal() {
+    function setUiMode(mode) {
+      const simple = mode === "simple";
+      localStorage.setItem(UI_MODE_KEY, simple ? "simple" : "full");
+      document.body.classList.toggle("simple-mode", simple);
+      $("btnModeSimple").classList.toggle("active", simple);
+      $("btnModeFull").classList.toggle("active", !simple);
+      if (simple && activeTab === "logs") switchTab("open");
+    }
+    window.setUiMode = setUiMode;
+
+    function openHelpModal(topic = "actions") {
+      if (topic === "controls") {
+        $("helpModalTitle").textContent = "Arti Tombol Kontrol Bot";
+        $("helpModalBody").innerHTML = `
+          <div class="help-item">
+            <h4><span class="badge badge-green">Mulai Bot</span> Aktifkan Bot</h4>
+            <p>Bot memantau koin dan boleh membuka transaksi baru secara otomatis sesuai aturan keamanan AQUILA.</p>
+          </div>
+          <div class="help-item">
+            <h4><span class="badge badge-amber">Jeda Transaksi Baru</span> Mode Istirahat Sementara</h4>
+            <p>Bot <strong>tidak membuka transaksi baru</strong>, tetapi <strong>tetap menjaga dan menutup</strong> posisi yang sedang terbuka sesuai stoploss/target profit.</p>
+          </div>
+          <div class="help-item">
+            <h4><span class="badge badge-red">Hentikan Bot</span> Berhenti Total</h4>
+            <p>Bot berhenti memantau dan tidak memproses transaksi sampai Anda menekan <strong>Mulai Bot</strong> lagi.</p>
+          </div>`;
+      } else {
+        $("helpModalTitle").textContent = "Keterangan Tombol Aksi";
+        $("helpModalBody").innerHTML = `
+          <div class="help-item">
+            <h4><span class="badge badge-amber">Kunci</span> Blokir Sementara (Lock)</h4>
+            <p>Melarang bot membuka posisi baru pada koin tersebut selama beberapa jam (misalnya <strong>6 jam</strong>). <strong>Tidak menutup</strong> posisi yang sudah terbuka. Bisa dilepas kapan saja di tab <strong>Daftar Koin &amp; Blokir</strong>.</p>
+          </div>
+          <div class="help-item">
+            <h4><span class="badge badge-red">Tutup Sekarang</span> Akhiri Posisi (Force Exit)</h4>
+            <p>Langsung menutup posisi yang sedang aktif saat itu juga tanpa menunggu stoploss atau sinyal keluar dari strategi.</p>
+          </div>
+          <div class="help-item">
+            <h4><span class="badge badge-blue">Buka Manual</span> Transaksi Manual (Force Entry)</h4>
+            <p>Memerintahkan bot membuka posisi <strong>NAIK (Long)</strong> atau <strong>TURUN (Short)</strong> secara manual. Hanya berjalan jika <code>force_entry_enable: true</code> di <code>config.json</code>.</p>
+          </div>`;
+      }
       $("helpModal").classList.remove("hidden");
     }
     function closeHelpModal() {
@@ -806,12 +922,39 @@
       }[c]));
     }
 
-    async function api(path, options = {}) {
+    async function tryRefreshToken() {
+      if (!refreshToken) return false;
+      if (refreshPromise) return refreshPromise;
+      refreshPromise = (async () => {
+        try {
+          const res = await fetch("/api/v1/token/refresh", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${refreshToken}` }
+          });
+          if (!res.ok) return false;
+          const data = await res.json().catch(() => ({}));
+          if (!data.access_token) return false;
+          token = data.access_token;
+          localStorage.setItem(TOKEN_KEY, token);
+          return true;
+        } catch {
+          return false;
+        } finally {
+          refreshPromise = null;
+        }
+      })();
+      return refreshPromise;
+    }
+
+    async function api(path, options = {}, _retried = false) {
       const headers = { ...(options.headers || {}) };
       if (token) headers["Authorization"] = `Bearer ${token}`;
       if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
       const res = await fetch(`/api/v1${path}`, { ...options, headers });
       if (res.status === 401) {
+        if (!_retried && await tryRefreshToken()) {
+          return api(path, options, true);
+        }
         logout("Sesi login habis, silakan masuk kembali.");
         throw new Error("Unauthorized");
       }
@@ -837,7 +980,9 @@
 
     function logout(msg = "") {
       token = "";
+      refreshToken = "";
       localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(REFRESH_KEY);
       showLogin(msg);
     }
 
@@ -853,7 +998,9 @@
       const data = await res.json();
       if (!data.access_token) throw new Error("Token tidak diterima dari server.");
       token = data.access_token;
+      refreshToken = data.refresh_token || "";
       localStorage.setItem(TOKEN_KEY, token);
+      if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken);
     }
 
     $("loginForm").addEventListener("submit", async (e) => {
@@ -999,6 +1146,67 @@
       el.innerHTML = `<span class="dot ${ok ? "dot-green" : "dot-red"}"></span>${escapeHtml(label)}`;
     }
 
+    function renderOpenTrades() {
+      $("openCountLabel").textContent = `${openTradesCache.length} posisi`;
+      document.querySelectorAll("#openTradesHeader th.sortable").forEach((th) => {
+        const active = th.dataset.sort === openSort.key;
+        th.classList.toggle("active", active);
+        const icon = th.querySelector(".sort-icon");
+        if (icon) icon.textContent = active ? (openSort.dir === "asc" ? "▲" : "▼") : "⇅";
+      });
+      if (openTradesCache.length === 0) {
+        $("openTradesBody").innerHTML = `<tr><td colspan="9" class="empty">Belum ada posisi aktif. Tenang, bot sedang menunggu momen terbaik sesuai aturan keamanan AQUILA (tidak wajib transaksi setiap saat).</td></tr>`;
+        return;
+      }
+      const sorted = openTradesCache.slice().sort((a, b) => {
+        const k = openSort.key;
+        const mul = openSort.dir === "asc" ? 1 : -1;
+        if (k === "pair") {
+          return String(a.pair || "").localeCompare(String(b.pair || "")) * mul;
+        }
+        if (k === "open_date") {
+          return (new Date(a.open_date || 0).getTime() - new Date(b.open_date || 0).getTime()) * mul;
+        }
+        if (k === "is_short") {
+          return ((a.is_short ? 1 : 0) - (b.is_short ? 1 : 0)) * mul;
+        }
+        return (Number(a[k] ?? 0) - Number(b[k] ?? 0)) * mul;
+      });
+      $("openTradesBody").innerHTML = sorted.map((t) => {
+        const pPct = (t.profit_ratio ?? 0) * 100;
+        const pAbs = t.profit_abs ?? 0;
+        const cls = pAbs >= 0 ? "pos" : "neg";
+        const dir = t.is_short ? "TURUN (Short)" : "NAIK (Long)";
+        return `<tr>
+          <td class="num">#${escapeHtml(t.trade_id)}</td>
+          <td><strong style="cursor:pointer;color:var(--accent);" onclick="openPairChart('${escapeHtml(t.pair)}')">${escapeHtml(t.pair)}</strong></td>
+          <td><span class="badge ${t.is_short ? "badge-red" : "badge-green"}">${dir}</span></td>
+          <td class="num">${fmtMoney(t.stake_amount, stakeCurrency, 2)}</td>
+          <td class="num">${fmtNum(t.open_rate, 6)}</td>
+          <td class="num">${fmtNum(t.current_rate, 6)}</td>
+          <td class="num ${cls}"><strong>${pAbs >= 0 ? "+" : ""}${fmtMoney(pAbs, stakeCurrency, 2)}</strong> (${fmtPct(pPct)})</td>
+          <td>${fmtDate(t.open_date)}</td>
+          <td>
+            <button class="btn-amber btn-sm" onclick="lockPair('${escapeHtml(t.pair)}')">Kunci</button>
+            <button class="btn-red btn-sm" onclick="forceExit(${Number(t.trade_id)}, '${escapeHtml(t.pair)}')">Tutup Sekarang</button>
+          </td>
+        </tr>`;
+      }).join("");
+    }
+
+    document.querySelectorAll("#openTradesHeader th.sortable").forEach((th) => {
+      th.addEventListener("click", () => {
+        const key = th.dataset.sort;
+        if (openSort.key === key) {
+          openSort.dir = openSort.dir === "asc" ? "desc" : "asc";
+        } else {
+          openSort.key = key;
+          openSort.dir = key === "pair" ? "asc" : "desc";
+        }
+        renderOpenTrades();
+      });
+    });
+
     function renderClosedTrades() {
       const q = ($("closedSearch").value || "").trim().toLowerCase();
       const filter = $("closedFilter").value;
@@ -1140,7 +1348,100 @@
       $("equityMeta").textContent = `Akumulasi: ${lastVal >= 0 ? "+" : ""}${fmtMoney(lastVal, stakeCurrency, 2)} (${sorted.length} transaksi)`;
     }
 
+    function setHeroStatus(cls, dotCls, text) {
+      $("heroStatus").className = `hero-status ${cls}`;
+      $("heroDot").className = `dot ${dotCls}`;
+      $("heroText").textContent = text;
+    }
+
+    async function refreshFast() {
+      if (isFetchingFast) return;
+      isFetchingFast = true;
+      try {
+        const [config, balance, profit, openTrades] = await Promise.all([
+          api("/show_config"),
+          api("/balance"),
+          api("/profit"),
+          api("/status")
+        ]);
+        applyCoreState(config, balance, profit, openTrades);
+      } catch (err) {
+        if (err.message !== "Unauthorized") {
+          setConnectionStatus(false, "Terputus / Cek VPN");
+          setHeroStatus("hero-red", "dot-red", "Koneksi ke bot atau exchange terputus. Cek aplikasi Docker Desktop atau koneksi VPN Anda.");
+        }
+      } finally {
+        isFetchingFast = false;
+      }
+    }
+
+    function applyCoreState(config, balance, profit, openTrades) {
+      setConnectionStatus(true, "Terhubung • LIVE");
+      stakeCurrency = config.stake_currency || balance.stake || "USDT";
+
+      // Header badges
+      const [stateText, stateCls] = translateState(config.state);
+      $("stateBadge").textContent = stateText;
+      $("stateBadge").className = `badge ${stateCls}`;
+      $("modeBadge").textContent = config.dry_run ? "Mode Latihan (Tanpa Uang Asli)" : "UANG ASLI (Live)";
+      $("modeBadge").className = `badge ${config.dry_run ? "badge-amber" : "badge-red"}`;
+      const tmode = config.trading_mode === "futures" ? "Futures" : "Spot";
+      $("exchangeBadge").textContent = `${(config.exchange || "-").toUpperCase()} • ${tmode}`;
+
+      const pairCount = knownPairs.length || 16;
+      const modeDesc = config.dry_run ? "Mode Latihan (aman, tidak memakai uang asli)" : "MODE UANG ASLI (hati-hati!)";
+      if (!config.dry_run) {
+        setHeroStatus("hero-red", "dot-red", `PERHATIAN: Bot berjalan dengan UANG ASLI — memantau ${pairCount} koin. Pastikan batas risiko sudah dicek.`);
+      } else if (config.state === "running") {
+        setHeroStatus("hero-green", "dot-green", `Bot aktif memantau ${pairCount} koin dalam ${modeDesc}.`);
+      } else if (config.state === "paused") {
+        setHeroStatus("hero-amber", "dot-amber", `Bot sedang dijeda — tidak membuka transaksi baru, tapi posisi aktif tetap dijaga (${modeDesc}).`);
+      } else {
+        setHeroStatus("hero-red", "dot-red", `Bot sedang berhenti. Tekan "Mulai Bot" jika ingin mengaktifkan pemantauan kembali.`);
+      }
+
+      // Cards
+      const totalBal = balance.total ?? 0;
+      const availEntry = (balance.currencies || []).find((c) => c.currency === stakeCurrency);
+      $("cardBalance").textContent = fmtMoney(totalBal, stakeCurrency, 2);
+      $("cardBalanceSub").textContent = availEntry
+        ? `Tersedia: ${fmtMoney(availEntry.free, stakeCurrency, 2)}`
+        : `Mata uang: ${stakeCurrency}`;
+
+      const profAbs = profit.profit_closed_coin ?? 0;
+      const profPct = profit.profit_closed_percent ?? 0;
+      const profEl = $("cardProfit");
+      profEl.textContent = `${profAbs >= 0 ? "+" : ""}${fmtMoney(profAbs, stakeCurrency, 2)}`;
+      profEl.className = `card-value num ${profAbs >= 0 ? "pos" : "neg"}`;
+      $("cardProfitPct").textContent = `Rata-rata: ${fmtPct(profPct)} | Semua: ${fmtMoney(profit.profit_all_coin ?? 0, stakeCurrency, 2)}`;
+
+      const wins = profit.winning_trades ?? 0;
+      const losses = profit.losing_trades ?? 0;
+      const totalClosed = wins + losses;
+      const winRate = totalClosed > 0 ? ((wins / totalClosed) * 100).toFixed(1) : "0.0";
+      $("cardWinRate").textContent = `${winRate}%`;
+      $("cardWinLoss").textContent = `Menang: ${wins} | Kalah: ${losses}`;
+
+      openTradesCache = Array.isArray(openTrades) ? openTrades : [];
+      $("cardOpenTrades").textContent = `${openTradesCache.length} / ${config.max_open_trades ?? "-"}`;
+      $("cardStrategy").textContent = `Strategi: ${config.strategy || "-"}`;
+
+      // Open Trades
+      renderOpenTrades();
+
+      if (!chartTfInitialized && config.timeframe) {
+        defaultTimeframe = config.timeframe;
+        const tfSel = $("chartTf");
+        if ([...tfSel.options].some((o) => o.value === config.timeframe)) tfSel.value = config.timeframe;
+        chartTfInitialized = true;
+      }
+
+      $("lastUpdate").textContent = `LIVE • ${new Date().toLocaleTimeString("id-ID")}`;
+    }
+
     async function refreshAll(manual = false) {
+      if (isFetchingFull) return;
+      isFetchingFull = true;
       try {
         const [config, balance, profit, openTrades, closedRes, whitelist, logsRes, dailyRes, perfRes, locksRes] = await Promise.all([
           api("/show_config"),
@@ -1155,70 +1456,10 @@
           api("/locks").catch(() => ({ locks: [] }))
         ]);
 
-        setConnectionStatus(true, "Terhubung");
-        stakeCurrency = config.stake_currency || balance.stake || "USDT";
-
-        // Header badges
-        const [stateText, stateCls] = translateState(config.state);
-        $("stateBadge").textContent = stateText;
-        $("stateBadge").className = `badge ${stateCls}`;
-        $("modeBadge").textContent = config.dry_run ? "SIMULASI (Dry Run)" : "UANG ASLI (Live)";
-        $("modeBadge").className = `badge ${config.dry_run ? "badge-amber" : "badge-red"}`;
-        const tmode = config.trading_mode === "futures" ? "Futures" : "Spot";
-        $("exchangeBadge").textContent = `${(config.exchange || "-").toUpperCase()} • ${tmode}`;
-
-        // Cards
-        const totalBal = balance.total ?? 0;
-        const availEntry = (balance.currencies || []).find((c) => c.currency === stakeCurrency);
-        $("cardBalance").textContent = fmtMoney(totalBal, stakeCurrency, 2);
-        $("cardBalanceSub").textContent = availEntry
-          ? `Tersedia: ${fmtMoney(availEntry.free, stakeCurrency, 2)}`
-          : `Mata uang: ${stakeCurrency}`;
-
-        const profAbs = profit.profit_closed_coin ?? 0;
-        const profPct = profit.profit_closed_percent ?? 0;
-        const profEl = $("cardProfit");
-        profEl.textContent = `${profAbs >= 0 ? "+" : ""}${fmtMoney(profAbs, stakeCurrency, 2)}`;
-        profEl.className = `card-value num ${profAbs >= 0 ? "pos" : "neg"}`;
-        $("cardProfitPct").textContent = `Rata-rata: ${fmtPct(profPct)} | Semua: ${fmtMoney(profit.profit_all_coin ?? 0, stakeCurrency, 2)}`;
-
-        const wins = profit.winning_trades ?? 0;
-        const losses = profit.losing_trades ?? 0;
-        const totalClosed = wins + losses;
-        const winRate = totalClosed > 0 ? ((wins / totalClosed) * 100).toFixed(1) : "0.0";
-        $("cardWinRate").textContent = `${winRate}%`;
-        $("cardWinLoss").textContent = `Menang: ${wins} | Kalah: ${losses}`;
-
-        openTradesCache = Array.isArray(openTrades) ? openTrades : [];
-        $("cardOpenTrades").textContent = `${openTradesCache.length} / ${config.max_open_trades ?? "-"}`;
-        $("cardStrategy").textContent = `Strategi: ${config.strategy || "-"}`;
-
-        // Open Trades
-        $("openCountLabel").textContent = `${openTradesCache.length} posisi`;
-        if (openTradesCache.length === 0) {
-          $("openTradesBody").innerHTML = `<tr><td colspan="9" class="empty">Belum ada posisi aktif.</td></tr>`;
-        } else {
-          $("openTradesBody").innerHTML = openTradesCache.map((t) => {
-            const pPct = (t.profit_ratio ?? 0) * 100;
-            const pAbs = t.profit_abs ?? 0;
-            const cls = pAbs >= 0 ? "pos" : "neg";
-            const dir = t.is_short ? "SHORT" : "LONG";
-            return `<tr>
-              <td class="num">#${escapeHtml(t.trade_id)}</td>
-              <td><strong style="cursor:pointer;color:var(--accent);" onclick="openPairChart('${escapeHtml(t.pair)}')">${escapeHtml(t.pair)}</strong></td>
-              <td><span class="badge ${t.is_short ? "badge-red" : "badge-green"}">${dir}</span></td>
-              <td class="num">${fmtMoney(t.stake_amount, stakeCurrency, 2)}</td>
-              <td class="num">${fmtNum(t.open_rate, 6)}</td>
-              <td class="num">${fmtNum(t.current_rate, 6)}</td>
-              <td class="num ${cls}"><strong>${pAbs >= 0 ? "+" : ""}${fmtMoney(pAbs, stakeCurrency, 2)}</strong> (${fmtPct(pPct)})</td>
-              <td>${fmtDate(t.open_date)}</td>
-              <td>
-                <button class="btn-amber btn-sm" onclick="lockPair('${escapeHtml(t.pair)}')">Kunci</button>
-                <button class="btn-red btn-sm" onclick="forceExit(${Number(t.trade_id)}, '${escapeHtml(t.pair)}')">Tutup</button>
-              </td>
-            </tr>`;
-          }).join("");
-        }
+        const pairs = whitelist.whitelist || [];
+        knownPairs = pairs;
+        ensurePairOptions(pairs);
+        applyCoreState(config, balance, profit, openTrades);
 
         // Closed Trades
         closedTradesCache = (closedRes.trades || []).slice().reverse();
@@ -1276,9 +1517,6 @@
         }
 
         // Pairlist
-        const pairs = whitelist.whitelist || [];
-        knownPairs = pairs;
-        ensurePairOptions(pairs);
         $("pairCountLabel").textContent = `${pairs.length} koin`;
         if (pairs.length === 0) {
           $("pairGrid").innerHTML = `<div class="empty">Daftar koin kosong.</div>`;
@@ -1289,7 +1527,7 @@
               <div class="pair-actions">
                 <button class="btn-sm" onclick="openPairChart('${escapeHtml(p)}')">Grafik</button>
                 <button class="btn-amber btn-sm" onclick="lockPair('${escapeHtml(p)}')">Kunci</button>
-                <button class="btn-primary btn-sm" onclick="forceEnter('${escapeHtml(p)}')">Entry</button>
+                <button class="btn-primary btn-sm simple-hide" onclick="forceEnter('${escapeHtml(p)}')">Buka Manual</button>
               </div>
             </div>
           `).join("");
@@ -1299,23 +1537,18 @@
         logsCache = (logsRes.logs || []).slice().reverse();
         renderLogs();
 
-        if (!chartTfInitialized && config.timeframe) {
-          defaultTimeframe = config.timeframe;
-          const tfSel = $("chartTf");
-          if ([...tfSel.options].some((o) => o.value === config.timeframe)) tfSel.value = config.timeframe;
-          chartTfInitialized = true;
-        }
-
         if (activeTab === "chart") loadChart(true);
         if (activeTab === "stats") drawEquityChart();
 
-        $("lastUpdate").textContent = `Diperbarui: ${new Date().toLocaleTimeString("id-ID")}`;
         if (manual) showToast("Data berhasil diperbarui.");
       } catch (err) {
         if (err.message !== "Unauthorized") {
           setConnectionStatus(false, "Terputus / Cek VPN");
+          setHeroStatus("hero-red", "dot-red", "Koneksi ke bot atau exchange terputus. Cek aplikasi Docker Desktop atau koneksi VPN Anda.");
           if (manual) showToast(`Gagal memuat data: ${err.message}`, true);
         }
+      } finally {
+        isFetchingFull = false;
       }
     }
 
@@ -1640,16 +1873,28 @@
       if (activeTab === "stats") drawEquityChart();
     });
 
+    function restartTimer() {
+      if (timerId) { clearInterval(timerId); timerId = null; }
+      const intervalMs = Number($("refreshSpeed").value) || 1000;
+      const fullEvery = Math.max(1, Math.round(5000 / intervalMs));
+      timerId = setInterval(() => {
+        if (!$("autoRefresh").checked) return;
+        tickCount += 1;
+        if (tickCount % fullEvery === 0) refreshAll();
+        else refreshFast();
+      }, intervalMs);
+    }
+
+    $("refreshSpeed").addEventListener("change", restartTimer);
+
     function startApp() {
       $("loginView").classList.add("hidden");
       $("appView").classList.remove("hidden");
       $("freqUiLink").href = `${location.protocol}//${location.hostname}:8085`;
+      setUiMode(localStorage.getItem(UI_MODE_KEY) || "simple");
       if (!localStorage.getItem(NOTICE_KEY)) $("securityBanner").classList.remove("hidden");
       refreshAll();
-      if (timerId) clearInterval(timerId);
-      timerId = setInterval(() => {
-        if ($("autoRefresh").checked) refreshAll();
-      }, 5000);
+      restartTimer();
     }
 
     if (token) startApp();
