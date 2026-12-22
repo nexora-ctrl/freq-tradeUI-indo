@@ -27,6 +27,8 @@ services:
       - freqtrade
     volumes:
       - "./dashboard/index.html:/usr/share/nginx/html/index.html:ro"
+      - "./dashboard/style.css:/usr/share/nginx/html/style.css:ro"
+      - "./dashboard/logo.png:/usr/share/nginx/html/logo.png:ro"
       - "./dashboard/nginx.conf:/etc/nginx/conf.d/default.conf:ro"
       - "./user_data/logs:/usr/share/nginx/html/audit:ro"
     ports:

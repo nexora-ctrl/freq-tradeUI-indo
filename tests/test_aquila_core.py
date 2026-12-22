@@ -5,12 +5,14 @@ import pandas as pd
 
 from aquila.config import DEFAULT_PARAMS, PAIR_UNIVERSE
 from aquila.execution.reconciliation import reconcile_positions
+from aquila.market.indicators import add_core_features, kama
 from aquila.portfolio.correlation import count_open_in_cluster, get_cluster
 from aquila.portfolio.exposure import compute_daily_pnl_and_drawdown, compute_exposure
 from aquila.risk.position_sizing import calculate_position_size, score_to_steps
 from aquila.risk.risk_manager import PortfolioSnapshot, evaluate_entry_veto
 from aquila.risk.stoploss_policy import compute_stop_distance_fraction
 from aquila.signals.conflict_filter import resolve_signal_side
+from aquila.signals.scoring import compute_scores
 
 
 class TestAquilaCore(unittest.TestCase):
@@ -133,6 +135,24 @@ class TestAquilaCore(unittest.TestCase):
         self.assertIn("SOL/USDT:USDT", bad_res.missing_on_exchange)
         self.assertIn("ADA/USDT:USDT", bad_res.missing_locally)
         self.assertIn("BTC/USDT:USDT", bad_res.side_mismatches)
+
+    def test_kama_and_btc_relative_strength(self):
+        n = 40
+        close = pd.Series([100.0 + i * 0.5 for i in range(n)])
+        df = pd.DataFrame({
+            "open": close - 0.1,
+            "high": close + 0.3,
+            "low": close - 0.3,
+            "close": close,
+            "volume": [1000.0] * n,
+        })
+        k = kama(df["close"], 10)
+        self.assertFalse(pd.isna(k.iloc[-1]))
+        df = add_core_features(df)
+        df["roc_15m"] = 2.5
+        df["btc_roc_15m"] = 0.5
+        df = compute_scores(df)
+        self.assertGreater(df["score_long"].iloc[-1], df["score_short"].iloc[-1])
 
 
 if __name__ == "__main__":

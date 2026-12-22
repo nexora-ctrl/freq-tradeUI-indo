@@ -23,9 +23,20 @@ def compute_scores(df: pd.DataFrame, params: AquilaParams = DEFAULT_PARAMS) -> p
     mom_long = np.where(mom_col == "bullish", 1.0, np.where(mom_col == "neutral", 0.25, 0.0))
     mom_short = np.where(mom_col == "bearish", 1.0, np.where(mom_col == "neutral", 0.25, 0.0))
 
-    # Struktur 5M (posisi harga vs EMA fast/slow)
-    struct_long = ((df["close"] > df["ema_fast"]).astype(float) * 0.6) + ((df["ema_fast"] > df["ema_slow"]).astype(float) * 0.4)
-    struct_short = ((df["close"] < df["ema_fast"]).astype(float) * 0.6) + ((df["ema_fast"] < df["ema_slow"]).astype(float) * 0.4)
+    # Struktur 5M (posisi harga vs EMA fast/slow + konfirmasi KAMA)
+    kama_col = df["kama"] if "kama" in df.columns else df["ema_fast"]
+    kama_rising = kama_col > kama_col.shift(1)
+    kama_falling = kama_col < kama_col.shift(1)
+    struct_long = (
+        (df["close"] > df["ema_fast"]).astype(float) * 0.4
+        + (df["ema_fast"] > df["ema_slow"]).astype(float) * 0.3
+        + ((df["close"] > kama_col) & kama_rising).astype(float) * 0.3
+    )
+    struct_short = (
+        (df["close"] < df["ema_fast"]).astype(float) * 0.4
+        + (df["ema_fast"] < df["ema_slow"]).astype(float) * 0.3
+        + ((df["close"] < kama_col) & kama_falling).astype(float) * 0.3
+    )
 
     # Volume / flow
     vol_score = np.clip((df["vol_ratio"].fillna(0) - 0.5) / 1.5, 0.0, 1.0)
@@ -44,10 +55,15 @@ def compute_scores(df: pd.DataFrame, params: AquilaParams = DEFAULT_PARAMS) -> p
     atr_pct = df["atr_pct"].fillna(0)
     volq = np.where((atr_pct >= 0.002) & (atr_pct <= 0.04), 1.0, np.where(atr_pct < 0.002, 0.3, 0.1))
 
-    # Relative momentum 5M (RSI tidak overbought ekstrem saat Long / oversold saat Short)
-    rsi = df["rsi"].fillna(50)
-    rel_long = np.where((rsi >= 45) & (rsi <= 68), 1.0, np.where(rsi < 45, 0.4, 0.1))
-    rel_short = np.where((rsi >= 32) & (rsi <= 55), 1.0, np.where(rsi > 55, 0.4, 0.1))
+    # Relative strength vs BTC (jika kolom btc_roc_15m tersedia), fallback ke RSI 5M
+    if "btc_roc_15m" in df.columns and "roc_15m" in df.columns:
+        rs_diff = (df["roc_15m"] - df["btc_roc_15m"]).fillna(0.0)
+        rel_long = np.clip(0.5 + rs_diff / 4.0, 0.0, 1.0)
+        rel_short = np.clip(0.5 - rs_diff / 4.0, 0.0, 1.0)
+    else:
+        rsi = df["rsi"].fillna(50)
+        rel_long = np.where((rsi >= 45) & (rsi <= 68), 1.0, np.where(rsi < 45, 0.4, 0.1))
+        rel_short = np.where((rsi >= 32) & (rsi <= 55), 1.0, np.where(rsi > 55, 0.4, 0.1))
 
     long_raw = (
         reg_long * params.weight_regime

@@ -19,6 +19,7 @@ from freqtrade.persistence import Trade
 from freqtrade.strategy import IStrategy, informative, stoploss_from_open
 
 from aquila.config import DEFAULT_PARAMS
+from aquila.execution.reconciliation import reconcile_positions
 from aquila.market.indicators import add_core_features
 from aquila.market.momentum import classify_momentum
 from aquila.market.regime import classify_regime
@@ -97,6 +98,11 @@ class AquilaStrategy(IStrategy):
         dataframe = add_core_features(dataframe, self.params.atr_period)
         dataframe["momentum"] = classify_momentum(dataframe)
         return dataframe
+
+    @informative("15m", "BTC/USDT:USDT", fmt="btc_{column}_{timeframe}")
+    def populate_indicators_btc_15m(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        dataframe = add_core_features(dataframe, self.params.atr_period)
+        return dataframe[["date", "open", "high", "low", "close", "volume", "roc"]]
 
     def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
         dataframe = add_core_features(dataframe, self.params.atr_period)
@@ -259,6 +265,56 @@ class AquilaStrategy(IStrategy):
         )
         return sizing.stake_margin if sizing.approved else 0.0
 
+    def _check_spread_ok(self, pair: str):
+        """Memeriksa spread bid-ask dari orderbook saat dry_run/live."""
+        if not self._is_live_audit():
+            return True, "BACKTEST_SKIP"
+        try:
+            ob = self.dp.orderbook(pair, 1)
+            bids = ob.get("bids") or []
+            asks = ob.get("asks") or []
+            if not bids or not asks:
+                return True, "NO_ORDERBOOK_FALLBACK"
+            best_bid = float(bids[0][0])
+            best_ask = float(asks[0][0])
+            if best_bid <= 0 or best_ask <= 0:
+                return False, "INVALID_ORDERBOOK"
+            mid = (best_bid + best_ask) / 2.0
+            spread_pct = (best_ask - best_bid) / mid
+            if spread_pct > self.params.max_spread_pct:
+                return False, f"SPREAD_TOO_WIDE ({spread_pct*100:.3f}%)"
+            return True, "SPREAD_OK"
+        except Exception:
+            return True, "ORDERBOOK_UNAVAILABLE"
+
+    def _check_reconciliation_ok(self, open_trades):
+        """Reconciliation runtime: fail-closed jika state lokal vs exchange tidak cocok."""
+        if not self._is_live_audit():
+            return True, "BACKTEST_SKIP"
+        local_positions = [(t.pair, bool(t.is_short)) for t in open_trades]
+        # Di dry_run, pastikan tidak ada duplikasi pair terbuka dengan arah konflik
+        seen = {}
+        for pair, is_short in local_positions:
+            if pair in seen and seen[pair] != is_short:
+                return False, f"LOCAL_SIDE_CONFLICT ({pair})"
+            seen[pair] = is_short
+
+        try:
+            if self.dp.runmode.value == "live" and self.wallets:
+                exch = getattr(self.dp, "_exchange", None)
+                if exch is not None and hasattr(exch, "fetch_positions"):
+                    raw_pos = exch.fetch_positions() or []
+                    exch_positions = [
+                        (p.get("symbol"), str(p.get("side", "")).lower() == "short")
+                        for p in raw_pos
+                        if float(p.get("contracts") or 0.0) > 0
+                    ]
+                    rec = reconcile_positions(local_positions, exch_positions)
+                    return rec.ok, rec.reason
+        except Exception as e:
+            return False, f"RECONCILIATION_ERROR ({e})"
+        return True, "RECONCILED_OK"
+
     def confirm_trade_entry(
         self,
         pair: str,
@@ -307,6 +363,16 @@ class AquilaStrategy(IStrategy):
             candle_age_seconds=candle_age,
         )
         approved, reason = evaluate_entry_veto(snapshot, self.params)
+
+        if approved:
+            spread_ok, spread_reason = self._check_spread_ok(pair)
+            if not spread_ok:
+                approved, reason = False, spread_reason
+
+        if approved:
+            rec_ok, rec_reason = self._check_reconciliation_ok(open_trades)
+            if not rec_ok:
+                approved, reason = False, rec_reason
 
         self._audit(
             {

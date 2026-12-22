@@ -76,6 +76,7 @@ class AquilaParams:
     # Guard & kesegaran data (detik)
     max_candle_age_seconds: int = 900       # 15 menit (fail-closed jika data stale)
     min_volume_ratio: float = 0.6           # Filter likuiditas/volume minimum
+    max_spread_pct: float = 0.0015          # Maksimum spread bid-ask 0,15% (filter likuiditas)
 
     # Audit log
     audit_log_path: str = "user_data/logs/aquila_audit.jsonl"

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,463 +8,79 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg: #0f1419;
-      --surface: #161d26;
-      --surface-2: #1e2733;
-      --border: #2a3544;
-      --text: #e6edf3;
-      --muted: #8b9bb0;
-      --accent: #38bdf8;
-      --green: #22c55e;
-      --green-bg: rgba(34, 197, 94, 0.14);
-      --red: #ef4444;
-      --red-bg: rgba(239, 68, 68, 0.14);
-      --amber: #f59e0b;
-      --amber-bg: rgba(245, 158, 11, 0.14);
-      --radius: 10px;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-      -webkit-font-smoothing: antialiased;
-    }
-    .num { font-variant-numeric: tabular-nums; }
-    button {
-      font: inherit;
-      cursor: pointer;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      border-radius: 8px;
-      padding: 7px 13px;
-      font-size: 13px;
-      transition: background 0.15s, border-color 0.15s;
-    }
-    button:hover { border-color: var(--accent); background: #263242; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    input, select {
-      font: inherit;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 13px;
-    }
-    input:focus, select:focus { outline: none; border-color: var(--accent); }
-    .btn-primary { background: #0284c7; border-color: #0284c7; color: #fff; font-weight: 600; }
-    .btn-primary:hover { background: #0369a1; border-color: #0369a1; }
-    .btn-green { background: var(--green-bg); border-color: rgba(34,197,94,0.4); color: #4ade80; }
-    .btn-amber { background: var(--amber-bg); border-color: rgba(245,158,11,0.4); color: #fbbf24; }
-    .btn-red { background: var(--red-bg); border-color: rgba(239,68,68,0.4); color: #f87171; }
-    .btn-sm { padding: 3px 8px; font-size: 11px; }
-
-    /* Login */
-    .login-wrap {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    .login-card {
-      width: 100%;
-      max-width: 400px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 28px;
-    }
-    .login-card h1 { margin: 0 0 6px; font-size: 20px; font-weight: 700; }
-    .login-card p { margin: 0 0 20px; color: var(--muted); font-size: 13px; }
-    .field { margin-bottom: 14px; }
-    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
-    .field input { width: 100%; padding: 9px 11px; font-size: 14px; }
-    .err-box {
-      background: var(--red-bg);
-      border: 1px solid rgba(239,68,68,0.4);
-      color: #fca5a5;
-      padding: 9px 12px;
-      border-radius: 8px;
-      font-size: 13px;
-      margin-bottom: 14px;
-    }
-
-    /* App Layout */
-    .topbar {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 20px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .brand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .brand-title { font-size: 16px; font-weight: 700; margin-right: 4px; }
-    .badge {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 999px;
-      border: 1px solid transparent;
-      white-space: nowrap;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-    .dot-green { background: #22c55e; }
-    .dot-red { background: #ef4444; }
-    .dot-amber { background: #f59e0b; }
-    .badge-green { background: var(--green-bg); color: #4ade80; border-color: rgba(34,197,94,0.35); }
-    .badge-amber { background: var(--amber-bg); color: #fbbf24; border-color: rgba(245,158,11,0.35); }
-    .badge-red { background: var(--red-bg); color: #f87171; border-color: rgba(239,68,68,0.35); }
-    .badge-blue { background: rgba(56,189,248,0.14); color: #7dd3fc; border-color: rgba(56,189,248,0.35); }
-    .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .link-btn {
-      text-decoration: none;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--accent);
-      padding: 6px 10px;
-      border: 1px solid rgba(56,189,248,0.3);
-      border-radius: 8px;
-    }
-    .link-btn:hover { background: rgba(56,189,248,0.1); }
-
-    .container { width: 100%; max-width: 100%; margin: 0; padding: 14px 16px; }
-
-    /* Hero Status Banner */
-    .hero-status {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 11px 16px;
-      border-radius: var(--radius);
-      font-size: 13px;
-      margin-bottom: 14px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-    }
-    .hero-green { border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.08); color: #bbf7d0; }
-    .hero-amber { border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.08); color: #fde68a; }
-    .hero-red { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.12); color: #fecaca; }
-
-    /* Mode Switch */
-    .mode-switch {
-      display: inline-flex;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 2px;
-      gap: 2px;
-    }
-    .mode-switch button {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      padding: 4px 10px;
-      font-size: 12px;
-      border-radius: 6px;
-    }
-    .mode-switch button.active {
-      background: var(--surface-2);
-      color: var(--text);
-      font-weight: 600;
-    }
-
-    /* Chart Legend */
-    .chart-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      padding: 8px 16px;
-      border-top: 1px solid var(--border);
-      background: var(--surface-2);
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
-    .simple-hide {}
-    body.simple-mode .simple-hide { display: none !important; }
-
-    /* Security Banner */
-    .notice-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: rgba(245, 158, 11, 0.1);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      color: #fde68a;
-      padding: 10px 14px;
-      border-radius: var(--radius);
-      font-size: 12px;
-      margin-bottom: 14px;
-    }
-
-    /* Controls */
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 18px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px 16px;
-    }
-    .control-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .meta { font-size: 12px; color: var(--muted); }
-
-    /* Summary Cards */
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-    }
-    .card-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-    .card-value { font-size: 22px; font-weight: 700; }
-    .card-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
-    .pos { color: #4ade80; }
-    .neg { color: #f87171; }
-
-    /* Tabs */
-    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
-    .tab {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      padding: 8px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .tab.active { color: var(--text); border-color: var(--accent); background: rgba(56,189,248,0.12); }
-
-    /* Panel & Table */
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      margin-bottom: 16px;
-    }
-    .panel-head {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-    .panel-title { font-size: 14px; font-weight: 600; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .table-wrap { overflow-x: auto; width: 100%; }
-    table { width: 100%; border-collapse: collapse; font-size: clamp(10.5px, 0.78vw, 12.5px); }
-    th, td { padding: 8px 7px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    th { color: var(--muted); font-weight: 600; font-size: clamp(10px, 0.72vw, 11.5px); background: var(--surface-2); }
-    .row-actions { display: inline-flex; gap: 4px; align-items: center; }
-    @media (max-width: 1440px) {
-      th, td { padding: 7px 5px; }
-      table { font-size: 11px; }
-      .badge { font-size: 10px; padding: 2px 6px; }
-      .btn-sm { padding: 3px 6px; font-size: 10.5px; }
-    }
-    th.sortable { cursor: pointer; user-select: none; transition: color 0.15s; }
-    th.sortable:hover { color: var(--text); }
-    th.sortable.active { color: var(--accent); }
-    .sort-icon { display: inline-block; margin-left: 4px; font-size: 10px; opacity: 0.55; }
-    th.sortable.active .sort-icon { opacity: 1; }
-    tr:last-child td { border-bottom: none; }
-    .empty { padding: 26px; text-align: center; color: var(--muted); font-size: 13px; }
-
-    /* Two-column layout for stats */
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-      gap: 16px;
-    }
-
-    /* Pairlist Grid */
-    .pair-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 10px;
-      padding: 16px;
-    }
-    .pair-item {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      font-size: 13px;
-    }
-    .pair-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-
-    /* Logs */
-    .logs {
-      padding: 12px 16px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px;
-      max-height: 460px;
-      overflow-y: auto;
-      background: #0b0f14;
-    }
-    .log-line { padding: 4px 0; border-bottom: 1px solid #161d26; white-space: pre-wrap; word-break: break-word; }
-    .log-INFO { color: #9ecbff; }
-    .log-WARNING { color: #fbbf24; }
-    .log-ERROR, .log-CRITICAL { color: #f87171; }
-
-    /* Chart */
-    .chart-toggles {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      padding: 8px 16px;
-      border-bottom: 1px solid var(--border);
-      background: var(--surface-2);
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .chart-toggles label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
-    .chart-ohlc {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      padding: 8px 16px;
-      font-size: 12px;
-      color: var(--muted);
-      border-bottom: 1px solid var(--border);
-      background: #0d1218;
-      min-height: 36px;
-      align-items: center;
-    }
-    .chart-ohlc strong { color: var(--text); font-weight: 600; }
-    .chart-box {
-      position: relative;
-      width: 100%;
-      background: #0b0f14;
-      padding: 6px 8px 10px;
-    }
-    #candleCanvas { display: block; width: 100%; height: 470px; cursor: crosshair; }
-    #equityCanvas { display: block; width: 100%; height: 220px; }
-    .chart-empty {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--muted);
-      font-size: 13px;
-      background: rgba(11, 15, 20, 0.85);
-    }
-
-    /* Help button & Modal */
-    .btn-help {
-      width: 22px;
-      height: 22px;
-      padding: 0;
-      border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 12px;
-      font-weight: 700;
-      line-height: 1;
-      color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      background: rgba(56, 189, 248, 0.12);
-      vertical-align: middle;
-      margin-left: 6px;
-    }
-    .btn-help:hover { background: rgba(56, 189, 248, 0.25); border-color: var(--accent); }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(5, 8, 12, 0.72);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 200;
-    }
-    .modal-card {
-      width: 100%;
-      max-width: 480px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-    }
-    .modal-head {
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .modal-title { font-size: 15px; font-weight: 700; }
-    .modal-body { padding: 16px 18px; font-size: 13px; color: var(--text); }
-    .help-item {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 10px;
-    }
-    .help-item:last-child { margin-bottom: 0; }
-    .help-item h4 { margin: 0 0 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
-    .help-item p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
-    .modal-foot {
-      padding: 12px 18px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    /* Toast */
-    .toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 10px 16px;
-      border-radius: 8px;
-      font-size: 13px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-      z-index: 100;
-      display: none;
-    }
-    .hidden { display: none !important; }
-  </style>
+  <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
+
+  <!-- Aesthetic Tilted Chart Background -->
+  <div class="bg-chart-wrap" aria-hidden="true">
+    <svg class="bg-chart-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"
+      xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="bgAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32" />
+          <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <!-- Grid -->
+      <g stroke="currentColor" stroke-opacity="0.14" stroke-width="1">
+        <line x1="0" y1="150" x2="1600" y2="150" />
+        <line x1="0" y1="300" x2="1600" y2="300" />
+        <line x1="0" y1="450" x2="1600" y2="450" />
+        <line x1="0" y1="600" x2="1600" y2="600" />
+        <line x1="0" y1="750" x2="1600" y2="750" />
+        <line x1="200" y1="0" x2="200" y2="900" />
+        <line x1="400" y1="0" x2="400" y2="900" />
+        <line x1="600" y1="0" x2="600" y2="900" />
+        <line x1="800" y1="0" x2="800" y2="900" />
+        <line x1="1000" y1="0" x2="1000" y2="900" />
+        <line x1="1200" y1="0" x2="1200" y2="900" />
+        <line x1="1400" y1="0" x2="1400" y2="900" />
+      </g>
+      <!-- Area trend -->
+      <path
+        d="M0,700 L110,660 L210,685 L310,610 L420,630 L530,520 L640,555 L750,470 L860,490 L970,380 L1080,415 L1190,320 L1300,340 L1410,245 L1510,270 L1600,190 L1600,900 L0,900 Z"
+        fill="url(#bgAreaGrad)" />
+      <!-- Trend line -->
+      <path
+        d="M0,700 L110,660 L210,685 L310,610 L420,630 L530,520 L640,555 L750,470 L860,490 L970,380 L1080,415 L1190,320 L1300,340 L1410,245 L1510,270 L1600,190"
+        fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linejoin="round" />
+      <!-- Subtle decorative candlesticks -->
+      <g stroke-width="2">
+        <line x1="90" y1="630" x2="90" y2="710" stroke="#22c55e" />
+        <rect x="82" y="655" width="16" height="36" fill="#22c55e" />
+        <line x1="160" y1="640" x2="160" y2="725" stroke="#ef4444" />
+        <rect x="152" y="660" width="16" height="44" fill="#ef4444" />
+        <line x1="250" y1="595" x2="250" y2="695" stroke="#22c55e" />
+        <rect x="242" y="618" width="16" height="58" fill="#22c55e" />
+        <line x1="340" y1="575" x2="340" y2="660" stroke="#22c55e" />
+        <rect x="332" y="595" width="16" height="42" fill="#22c55e" />
+        <line x1="430" y1="590" x2="430" y2="675" stroke="#ef4444" />
+        <rect x="422" y="608" width="16" height="48" fill="#ef4444" />
+        <line x1="520" y1="490" x2="520" y2="600" stroke="#22c55e" />
+        <rect x="512" y="518" width="16" height="62" fill="#22c55e" />
+        <line x1="620" y1="510" x2="620" y2="590" stroke="#ef4444" />
+        <rect x="612" y="528" width="16" height="42" fill="#ef4444" />
+        <line x1="720" y1="440" x2="720" y2="545" stroke="#22c55e" />
+        <rect x="712" y="465" width="16" height="56" fill="#22c55e" />
+        <line x1="830" y1="455" x2="830" y2="535" stroke="#ef4444" />
+        <rect x="822" y="470" width="16" height="40" fill="#ef4444" />
+        <line x1="940" y1="350" x2="940" y2="455" stroke="#22c55e" />
+        <rect x="932" y="375" width="16" height="58" fill="#22c55e" />
+        <line x1="1040" y1="365" x2="1040" y2="450" stroke="#ef4444" />
+        <rect x="1032" y="385" width="16" height="42" fill="#ef4444" />
+        <line x1="1150" y1="290" x2="1150" y2="395" stroke="#22c55e" />
+        <rect x="1142" y="315" width="16" height="56" fill="#22c55e" />
+        <line x1="1260" y1="305" x2="1260" y2="380" stroke="#ef4444" />
+        <rect x="1252" y="320" width="16" height="38" fill="#ef4444" />
+        <line x1="1370" y1="220" x2="1370" y2="320" stroke="#22c55e" />
+        <rect x="1362" y="242" width="16" height="54" fill="#22c55e" />
+        <line x1="1480" y1="200" x2="1480" y2="295" stroke="#22c55e" />
+        <rect x="1472" y="220" width="16" height="50" fill="#22c55e" />
+      </g>
+    </svg>
+  </div>
 
   <!-- Login View -->
   <div id="loginView" class="login-wrap">
@@ -477,9 +94,11 @@
       </div>
       <div class="field">
         <label for="password">Password</label>
-        <input id="password" type="password" autocomplete="current-password" placeholder="Masukkan password API" required />
+        <input id="password" type="password" autocomplete="current-password" placeholder="Masukkan password API"
+          required />
       </div>
-      <button type="submit" class="btn-primary" style="width:100%; padding:10px;" id="loginBtn">Masuk ke Dashboard</button>
+      <button type="submit" class="btn-primary" style="width:100%; padding:10px;" id="loginBtn">Masuk ke
+        Dashboard</button>
     </form>
   </div>
 
@@ -487,19 +106,22 @@
   <div id="appView" class="hidden">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-title">Freqtrade ID</span>
+        <span class="brand-title"><img src="logo.png" alt="Freqtrade ID" class="brand-logo" /></span>
         <span id="connBadge" class="badge badge-amber"><span class="dot dot-amber"></span>Mengecek koneksi...</span>
         <span id="stateBadge" class="badge badge-blue">Memuat...</span>
         <span id="modeBadge" class="badge badge-amber">-</span>
         <span id="exchangeBadge" class="badge badge-blue">-</span>
       </div>
       <div class="topbar-actions">
+        <button type="button" id="btnThemeToggle" class="btn-sm" title="Ganti mode Terang / Gelap"
+          onclick="toggleTheme()">🌙 Gelap</button>
         <div class="mode-switch" title="Pilih tampilan dashboard">
           <button type="button" id="btnModeSimple" class="active" onclick="setUiMode('simple')">Sederhana</button>
           <button type="button" id="btnModeFull" onclick="setUiMode('full')">Lengkap</button>
         </div>
         <span id="lastUpdate" class="meta">Belum diperbarui</span>
-        <a id="freqUiLink" class="link-btn simple-hide" href="http://localhost:8085" target="_blank" rel="noopener">FreqUI Asli</a>
+        <a id="freqUiLink" class="link-btn simple-hide" href="http://localhost:8085" target="_blank"
+          rel="noopener">FreqUI Asli</a>
         <button id="logoutBtn" class="btn-sm">Keluar</button>
       </div>
     </header>
@@ -511,7 +133,9 @@
       </div>
 
       <div id="securityBanner" class="notice-bar hidden simple-hide">
-        <span><strong>Pengingat Keamanan:</strong> Sebelum beralih ke uang asli (Live), ganti password API default di <code>config.json</code>, revoke token Telegram jika pernah dibagikan, dan jalankan <code>06. Backup Data.bat</code>.</span>
+        <span><strong>Pengingat Keamanan:</strong> Sebelum beralih ke uang asli (Live), ganti password API default di
+          <code>config.json</code>, revoke token Telegram jika pernah dibagikan, dan jalankan
+          <code>06. Backup Data.bat</code>.</span>
         <button class="btn-sm" id="btnDismissNotice">Tutup</button>
       </div>
 
@@ -521,7 +145,8 @@
           <button id="btnPause" class="btn-amber">Jeda Transaksi Baru</button>
           <button id="btnStop" class="btn-red">Hentikan Bot</button>
           <button id="btnReload" class="simple-hide">Muat Ulang Config</button>
-          <button type="button" class="btn-help" title="Arti tombol Mulai, Jeda, dan Hentikan" onclick="openHelpModal('controls')">?</button>
+          <button type="button" class="btn-help" title="Arti tombol Mulai, Jeda, dan Hentikan"
+            onclick="openHelpModal('controls')">?</button>
         </div>
         <div class="control-group">
           <label class="meta" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
@@ -542,21 +167,45 @@
           <div class="card-label">Total Saldo</div>
           <div class="card-value num" id="cardBalance">-</div>
           <div class="card-sub" id="cardBalanceSub">Tersedia: -</div>
+          <svg class="card-watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+            <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+            <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+          </svg>
         </div>
         <div class="card">
           <div class="card-label">Total Profit / Rugi (Tertutup)</div>
           <div class="card-value num" id="cardProfit">-</div>
           <div class="card-sub num" id="cardProfitPct">-</div>
+          <svg class="card-watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+            <polyline points="16 7 22 7 22 13" />
+          </svg>
         </div>
         <div class="card">
           <div class="card-label">Persentase Menang</div>
           <div class="card-value num" id="cardWinRate">-</div>
           <div class="card-sub" id="cardWinLoss">Menang: 0 | Kalah: 0</div>
+          <svg class="card-watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+            <path d="M4 22h16" />
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+          </svg>
         </div>
         <div class="card">
           <div class="card-label">Posisi Aktif</div>
           <div class="card-value num" id="cardOpenTrades">0</div>
           <div class="card-sub" id="cardStrategy">Strategi: -</div>
+          <svg class="card-watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+          </svg>
         </div>
       </section>
 
@@ -574,7 +223,10 @@
       <section class="panel" id="tab-open">
         <div class="panel-head">
           <span class="panel-title">Transaksi Sedang Berjalan</span>
-          <span class="meta" id="openCountLabel">0 posisi</span>
+          <div class="toolbar">
+            <span class="meta" id="openCountLabel">0 posisi</span>
+            <button type="button" id="btnCloseAll" class="btn-red btn-sm" disabled>Tutup Semua Posisi</button>
+          </div>
         </div>
         <div class="table-wrap">
           <table>
@@ -591,11 +243,14 @@
                 <th class="sortable" data-sort="stop_loss_abs">Stop Loss (SL) <span class="sort-icon">⇅</span></th>
                 <th class="sortable" data-sort="profit_abs">Profit / Rugi <span class="sort-icon">⇅</span></th>
                 <th class="sortable active" data-sort="open_date">Waktu Buka <span class="sort-icon">▼</span></th>
-                <th>Aksi <button type="button" class="btn-help" title="Keterangan tombol Kunci &amp; Tutup" onclick="openHelpModal()">?</button></th>
+                <th>Aksi <button type="button" class="btn-help" title="Keterangan tombol Kunci &amp; Tutup"
+                    onclick="openHelpModal()">?</button></th>
               </tr>
             </thead>
             <tbody id="openTradesBody">
-              <tr><td colspan="12" class="empty">Belum ada posisi aktif.</td></tr>
+              <tr>
+                <td colspan="12" class="empty">Belum ada posisi aktif.</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -677,7 +332,9 @@
                   </tr>
                 </thead>
                 <tbody id="dailyBody">
-                  <tr><td colspan="3" class="empty">Belum ada data harian.</td></tr>
+                  <tr>
+                    <td colspan="3" class="empty">Belum ada data harian.</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -699,7 +356,9 @@
                   </tr>
                 </thead>
                 <tbody id="perfBody">
-                  <tr><td colspan="4" class="empty">Belum ada performa koin.</td></tr>
+                  <tr>
+                    <td colspan="4" class="empty">Belum ada performa koin.</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -736,7 +395,9 @@
               </tr>
             </thead>
             <tbody id="closedTradesBody">
-              <tr><td colspan="8" class="empty">Belum ada riwayat transaksi.</td></tr>
+              <tr>
+                <td colspan="8" class="empty">Belum ada riwayat transaksi.</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -762,7 +423,9 @@
                 </tr>
               </thead>
               <tbody id="locksBody">
-                <tr><td colspan="6" class="empty">Tidak ada koin yang dikunci.</td></tr>
+                <tr>
+                  <td colspan="6" class="empty">Tidak ada koin yang dikunci.</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -770,7 +433,8 @@
 
         <section class="panel">
           <div class="panel-head">
-            <span class="panel-title">Daftar Koin Dipantau (Whitelist) <button type="button" class="btn-help" title="Keterangan tombol aksi" onclick="openHelpModal()">?</button></span>
+            <span class="panel-title">Daftar Koin Dipantau (Whitelist) <button type="button" class="btn-help"
+                title="Keterangan tombol aksi" onclick="openHelpModal()">?</button></span>
             <span class="meta" id="pairCountLabel">0 koin</span>
           </div>
           <div id="pairGrid" class="pair-grid">
@@ -810,7 +474,9 @@
               </tr>
             </thead>
             <tbody id="auditBody">
-              <tr><td colspan="10" class="empty">Belum ada catatan audit AQUILA.</td></tr>
+              <tr>
+                <td colspan="10" class="empty">Belum ada catatan audit AQUILA.</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -835,6 +501,11 @@
         </div>
       </section>
     </main>
+
+    <footer class="app-footer">
+      <button type="button" class="version-btn" title="Klik untuk melihat riwayat pembaruan"
+        onclick="openChangelogModal()">BOT versi 1.0.2</button>
+    </footer>
   </div>
 
   <div id="helpModal" class="modal-backdrop hidden" onclick="if (event.target === this) closeHelpModal()">
@@ -850,6 +521,75 @@
     </div>
   </div>
 
+  <div id="changelogModal" class="modal-backdrop hidden" onclick="if (event.target === this) closeChangelogModal()">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="changelogTitle">
+      <div class="modal-head">
+        <span id="changelogTitle" class="modal-title">Riwayat Pembaruan (Changelog)</span>
+        <button type="button" class="btn-sm" onclick="closeChangelogModal()">✕</button>
+      </div>
+      <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+        <div class="changelog-entry">
+          <div class="changelog-head">
+            <span class="changelog-ver">BOT versi 1.0.2 <span class="badge badge-green">Terbaru</span></span>
+            <span class="changelog-date">22 Des 2026</span>
+          </div>
+          <ul class="changelog-list">
+            <li><strong>AQUILA:</strong> Menambahkan indikator <code>KAMA</code>, <strong>Relative Strength vs
+                BTC</strong> (15m informative), dan <strong>spread check</strong> orderbook (maks 0,15%).</li>
+            <li><strong>AQUILA:</strong> Mengaktifkan <strong>reconciliation runtime</strong> (<em>fail-closed</em>)
+              saat konfirmasi entry.</li>
+            <li><strong>Testing:</strong> Menambahkan unit test <code>KAMA</code> &amp; Relative Strength BTC
+              (<strong>12/12 lulus</strong>).</li>
+            <li><strong>Aksi Cepat:</strong> Menambahkan tombol <strong>Tutup Semua Posisi</strong> dengan dialog
+              konfirmasi &amp; keterangan di modal <code>?</code>.</li>
+            <li><strong>Tema:</strong> Mode <strong>Terang / Gelap</strong> mengikuti tema sistem &amp; tersimpan
+              otomatis, plus perbaikan warna hover tombol di kedua tema.</li>
+            <li><strong>Arsitektur UI:</strong> Memisahkan CSS ke <code>dashboard/style.css</code> dan menambahkan mount
+              di <code>docker-compose.yml</code>.</li>
+            <li><strong>Visual:</strong> Gaya header terminal bersih (tanpa pill bulat), tombol ramping, tab
+              <em>underline</em>, jam <code>LIVE</code> monospace anti-geser, dan perataan titik hijau dengan teks.
+            </li>
+            <li><strong>Estetika:</strong> Background grafik miring &amp; blur (opacity 30%), warna lembut berbeda +
+              ikon watermark besar miring di 4 kartu ringkasan.</li>
+            <li><strong>Mobile &amp; Info:</strong> Merapikan header/tab responsif untuk layar HP serta menambahkan
+              footer versi &amp; modal Changelog ini.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <div class="changelog-head">
+            <span class="changelog-ver">BOT versi 1.0.1</span>
+            <span class="changelog-date">21 Des 2026</span>
+          </div>
+          <ul class="changelog-list">
+            <li>Integrasi penuh <strong>AQUILA</strong> (<code>AquilaStrategy</code>, <code>KAMA</code>, Relative
+              Strength vs BTC, <code>spread check</code>, <code>reconciliation</code>, <code>exposure.py</code>, dan
+              <code>protections</code>).
+            </li>
+            <li>Optimasi stop loss memakai <code>stoploss_from_open()</code> &amp; penguncian profit bertahap.</li>
+            <li>Tab <strong>Audit AQUILA</strong>, kolom <strong>Leverage / TP / SL</strong>, sort ASC/DESC,
+              auto-refresh token, dan real-time 1 detik.</li>
+            <li>Alert Telegram otomatis: Peringatan Drawdown 5%, Rugi Harian 2%, dan Trading Halt 8%.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <div class="changelog-head">
+            <span class="changelog-ver">BOT versi 1.0.0</span>
+            <span class="changelog-date">21 Des 2026</span>
+          </div>
+          <ul class="changelog-list">
+            <li>Setup awal <strong>Freqtrade Docker Portable</strong> + Dashboard Web Bahasa Indonesia (font Sora &amp;
+              Grafik Candlestick).</li>
+            <li>Service <strong>Telegram Notifier Bahasa Indonesia</strong> tanpa duplikasi pesan Inggris.</li>
+            <li>Script portable lengkap <code>01.</code> sampai <code>08.</code> (full Bahasa Indonesia).</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-primary btn-sm" onclick="closeChangelogModal()">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script>
@@ -857,6 +597,7 @@
     const REFRESH_KEY = "ft_id_refresh_token";
     const NOTICE_KEY = "ft_id_hide_security_notice";
     const UI_MODE_KEY = "ft_id_ui_mode";
+    const THEME_KEY = "ft_id_theme";
     let token = localStorage.getItem(TOKEN_KEY) || "";
     let refreshToken = localStorage.getItem(REFRESH_KEY) || "";
     let refreshPromise = null;
@@ -881,6 +622,34 @@
 
     const $ = (id) => document.getElementById(id);
 
+    function getSystemTheme() {
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    }
+
+    function applyTheme(theme) {
+      const resolved = theme === "light" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", resolved);
+      const btn = $("btnThemeToggle");
+      if (btn) btn.textContent = resolved === "light" ? "☀️ Terang" : "🌙 Gelap";
+      if (chartCandles && chartCandles.length) drawChart();
+      if (closedTradesCache && closedTradesCache.length && activeTab === "stats") drawEquityChart();
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute("data-theme") || getSystemTheme();
+      const next = current === "light" ? "dark" : "light";
+      localStorage.setItem(THEME_KEY, next);
+      applyTheme(next);
+    }
+    window.toggleTheme = toggleTheme;
+
+    applyTheme(localStorage.getItem(THEME_KEY) || getSystemTheme());
+    if (window.matchMedia) {
+      window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
+        if (!localStorage.getItem(THEME_KEY)) applyTheme(getSystemTheme());
+      });
+    }
+
     function setUiMode(mode) {
       const simple = mode === "simple";
       localStorage.setItem(UI_MODE_KEY, simple ? "simple" : "full");
@@ -890,6 +659,15 @@
       if (simple && (activeTab === "logs" || activeTab === "audit")) switchTab("open");
     }
     window.setUiMode = setUiMode;
+
+    function openChangelogModal() {
+      $("changelogModal").classList.remove("hidden");
+    }
+    function closeChangelogModal() {
+      $("changelogModal").classList.add("hidden");
+    }
+    window.openChangelogModal = openChangelogModal;
+    window.closeChangelogModal = closeChangelogModal;
 
     function openHelpModal(topic = "actions") {
       if (topic === "controls") {
@@ -915,8 +693,8 @@
             <p>Melarang bot membuka posisi baru pada koin tersebut selama beberapa jam (misalnya <strong>6 jam</strong>). <strong>Tidak menutup</strong> posisi yang sudah terbuka. Bisa dilepas kapan saja di tab <strong>Daftar Koin &amp; Blokir</strong>.</p>
           </div>
           <div class="help-item">
-            <h4><span class="badge badge-red">Tutup Sekarang</span> Akhiri Posisi (Force Exit)</h4>
-            <p>Langsung menutup posisi yang sedang aktif saat itu juga tanpa menunggu stoploss atau sinyal keluar dari strategi.</p>
+            <h4><span class="badge badge-red">Tutup</span> / <span class="badge badge-red">Tutup Semua Posisi</span> (Force Exit)</h4>
+            <p>Langsung menutup <strong>1 posisi</strong> atau <strong>seluruh posisi aktif</strong> saat itu juga tanpa menunggu stoploss atau target profit. Tombol ini meminta konfirmasi terlebih dahulu agar tidak salah pencet.</p>
           </div>
           <div class="help-item">
             <h4><span class="badge badge-blue">Buka Manual</span> Transaksi Manual (Force Entry)</h4>
@@ -935,7 +713,10 @@
     window.openHelpModal = openHelpModal;
     window.closeHelpModal = closeHelpModal;
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeHelpModal();
+      if (e.key === "Escape") {
+        closeHelpModal();
+        closeChangelogModal();
+      }
     });
 
     function showToast(msg, isError = false) {
@@ -1139,6 +920,23 @@
     }
     window.forceExit = forceExit;
 
+    async function forceExitAll() {
+      const count = openTradesCache.length;
+      if (count === 0) return;
+      if (!confirm(`PERINGATAN: Yakin ingin menutup SEMUA ${count} posisi aktif sekarang juga di harga pasar?`)) return;
+      $("btnCloseAll").disabled = true;
+      try {
+        await api("/forceexit", { method: "POST", body: JSON.stringify({ tradeid: "all" }) });
+        showToast(`Perintah tutup semua (${count} posisi) terkirim.`);
+        refreshFast();
+      } catch (err) {
+        showToast(`Gagal menutup semua posisi: ${err.message}`, true);
+      } finally {
+        $("btnCloseAll").disabled = openTradesCache.length === 0;
+      }
+    }
+    $("btnCloseAll").addEventListener("click", forceExitAll);
+
     async function lockPair(pair) {
       const hours = prompt(`Kunci koin ${pair} berapa jam? (contoh: 6)`, "6");
       if (!hours || Number.isNaN(Number(hours)) || Number(hours) <= 0) return;
@@ -1229,6 +1027,7 @@
 
     function renderOpenTrades() {
       $("openCountLabel").textContent = `${openTradesCache.length} posisi`;
+      if ($("btnCloseAll")) $("btnCloseAll").disabled = openTradesCache.length === 0;
       document.querySelectorAll("#openTradesHeader th.sortable").forEach((th) => {
         const active = th.dataset.sort === openSort.key;
         th.classList.toggle("active", active);
@@ -1479,8 +1278,10 @@
       const yAt = (v) => padT + ((maxV - v) / range) * plotH;
 
       // Grid
-      ctx.strokeStyle = "#1c2633";
-      ctx.fillStyle = "#8b9bb0";
+      const gridColor = getComputedStyle(document.documentElement).getPropertyValue("--grid-line").trim() || "#1c2633";
+      const axisColor = getComputedStyle(document.documentElement).getPropertyValue("--axis-text").trim() || "#8b9bb0";
+      ctx.strokeStyle = gridColor;
+      ctx.fillStyle = axisColor;
       ctx.font = "11px Sora, sans-serif";
       for (let g = 0; g <= 4; g++) {
         const val = maxV - (range * g) / 4;
@@ -1866,9 +1667,11 @@
       const xAt = (i) => padLeft + step * i + step / 2;
 
       // Grid & price axis
-      ctx.strokeStyle = "#1c2633";
+      const gridColor = getComputedStyle(document.documentElement).getPropertyValue("--grid-line").trim() || "#1c2633";
+      const axisColor = getComputedStyle(document.documentElement).getPropertyValue("--axis-text").trim() || "#8b9bb0";
+      ctx.strokeStyle = gridColor;
       ctx.lineWidth = 1;
-      ctx.fillStyle = "#8b9bb0";
+      ctx.fillStyle = axisColor;
       ctx.font = "11px Sora, sans-serif";
       ctx.textAlign = "left";
       for (let g = 0; g <= 5; g++) {
@@ -1949,9 +1752,9 @@
 
       // Volume
       if (showVol && maxV > 0) {
-        ctx.strokeStyle = "#1c2633";
+        ctx.strokeStyle = gridColor;
         ctx.beginPath(); ctx.moveTo(padLeft, volTop); ctx.lineTo(padLeft + plotW, volTop); ctx.stroke();
-        ctx.fillStyle = "#64748b";
+        ctx.fillStyle = axisColor;
         ctx.fillText("VOL", padLeft + plotW + 6, volTop + 11);
         chartCandles.forEach((c, i) => {
           const x = xAt(i);
@@ -1964,7 +1767,7 @@
       // RSI
       if (showRsi) {
         const yRsi = (r) => rsiTop + ((100 - r) / 100) * rsiH;
-        ctx.strokeStyle = "#1c2633";
+        ctx.strokeStyle = gridColor;
         ctx.beginPath(); ctx.moveTo(padLeft, rsiTop); ctx.lineTo(padLeft + plotW, rsiTop); ctx.stroke();
         [70, 30].forEach((lvl) => {
           const ly = Math.round(yRsi(lvl)) + 0.5;
@@ -1972,7 +1775,7 @@
           ctx.strokeStyle = "rgba(139,155,176,0.35)"; ctx.setLineDash([3, 3]);
           ctx.beginPath(); ctx.moveTo(padLeft, ly); ctx.lineTo(padLeft + plotW, ly); ctx.stroke();
           ctx.restore();
-          ctx.fillStyle = "#64748b";
+          ctx.fillStyle = axisColor;
           ctx.fillText(String(lvl), padLeft + plotW + 6, ly + 4);
         });
         ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.3;
@@ -1987,7 +1790,7 @@
       }
 
       // Time axis
-      ctx.fillStyle = "#8b9bb0";
+      ctx.fillStyle = axisColor;
       ctx.textAlign = "center";
       const labelStep = Math.max(1, Math.floor(n / 6));
       for (let i = 0; i < n; i += labelStep) {
@@ -2070,4 +1873,5 @@
     else showLogin();
   </script>
 </body>
+
 </html>

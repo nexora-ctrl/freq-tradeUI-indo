@@ -54,10 +54,36 @@ def roc(series: pd.Series, period: int = 10) -> pd.Series:
     return (series / series.shift(period).replace(0, np.nan) - 1.0) * 100.0
 
 
+def kama(series: pd.Series, period: int = 10, fast: int = 2, slow: int = 30) -> pd.Series:
+    """Kaufman Adaptive Moving Average (vectorized)."""
+    change = (series - series.shift(period)).abs()
+    volatility = series.diff().abs().rolling(period, min_periods=period).sum().replace(0, np.nan)
+    er = (change / volatility).fillna(0.0).clip(0.0, 1.0)
+    fast_sc = 2.0 / (fast + 1.0)
+    slow_sc = 2.0 / (slow + 1.0)
+    sc = (er * (fast_sc - slow_sc) + slow_sc) ** 2
+
+    values = series.to_numpy(dtype=float)
+    sc_vals = sc.to_numpy(dtype=float)
+    out = np.full(len(values), np.nan, dtype=float)
+    if len(values) > period:
+        out[period - 1] = values[period - 1]
+        for i in range(period, len(values)):
+            prev = out[i - 1]
+            if np.isnan(prev):
+                out[i] = values[i]
+            elif np.isnan(values[i]):
+                out[i] = prev
+            else:
+                out[i] = prev + sc_vals[i] * (values[i] - prev)
+    return pd.Series(out, index=series.index)
+
+
 def add_core_features(df: pd.DataFrame, atr_period: int = 14) -> pd.DataFrame:
     df["ema_fast"] = ema(df["close"], 20)
     df["ema_slow"] = ema(df["close"], 50)
     df["ema_trend"] = ema(df["close"], 200)
+    df["kama"] = kama(df["close"], 10)
     df["rsi"] = rsi(df["close"], 14)
     df["atr"] = atr(df, atr_period)
     df["atr_pct"] = df["atr"] / df["close"].replace(0, np.nan)
