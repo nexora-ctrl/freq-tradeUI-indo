@@ -11,7 +11,9 @@ Sesuai AQUILA Foundation Specification v0.1:
 """
 
 from datetime import datetime, timezone
+import math
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from pandas import DataFrame
 
@@ -19,7 +21,7 @@ from freqtrade.persistence import Trade
 from freqtrade.strategy import IStrategy, informative, stoploss_from_open
 
 from aquila.config import DEFAULT_PARAMS
-from aquila.execution.reconciliation import reconcile_positions
+from aquila.execution.reconciliation import reconcile_positions, reconciliation_unavailable
 from aquila.market.indicators import add_core_features
 from aquila.market.momentum import classify_momentum
 from aquila.market.regime import classify_regime
@@ -43,14 +45,18 @@ class AquilaStrategy(IStrategy):
     startup_candle_count: int = 210
     process_only_new_candles: bool = True
 
-    # Fallback stoploss keras di sisi exchange (akan diperketat oleh custom_stoploss berbasis ATR)
-    stoploss: float = -0.05
+    # Batas stoploss statis exchange = -(max_stop_fraction * max_leverage) = -0.15 (-15% margin).
+    # Di Freqtrade futures, custom_stoploss TIDAK bisa memperlebar stoploss statis.
+    # Nilai -0.15 memastikan stop ATR dinamis (hingga 5% jarak harga x 3x leverage) tidak terpotong
+    # terlalu cepat, sementara risiko modal per trade tetap dibatasi 0,25% equity oleh sizing.
+    stoploss: float = -(DEFAULT_PARAMS.max_stop_fraction * DEFAULT_PARAMS.max_leverage)
     use_custom_stoploss: bool = True
     use_exit_signal: bool = True
     exit_profit_only: bool = False
     ignore_roi_if_entry_signal: bool = False
 
-    # ROI konservatif awal (bisa diuji di backtest / OOS)
+    # ROI awal dalam satuan rasio profit terhadap MARGIN/STAKE (sudah dikalikan leverage).
+    # Pada leverage 3x: 0.04 = +4% margin (~1,33% gerak harga underlying).
     minimal_roi = {
         "0": 0.04,
         "60": 0.025,
@@ -185,30 +191,82 @@ class AquilaStrategy(IStrategy):
         used_margin = sum(float(t.stake_amount or 0.0) for t in open_trades)
         return equity, used_margin, open_trades
 
-    def _compute_live_risk_metrics(self, current_time: datetime, equity: float):
-        """Menghitung daily_pnl_fraction & drawdown_fraction real-time dari histori Trade."""
+    def _compute_live_risk_metrics(self, current_time: datetime, equity: float, open_trades):
+        """
+        Menghitung daily_pnl_fraction & drawdown_fraction real-time dengan batas hari Asia/Jakarta (WIB).
+        Mengembalikan (status, daily_pnl_fraction, drawdown_fraction, detail).
+        status:
+          - "VALID": data histori & unrealized PnL berhasil dihitung.
+          - "INVALID": parameter/data tidak valid (fail-closed).
+          - "UNKNOWN": gagal membaca histori atau harga posisi terbuka (fail-closed).
+
+        Catatan biaya/funding:
+        - Closed trades (`close_profit_abs`) di Freqtrade futures sudah memasukkan fee & funding fee.
+        - Open trades (`calc_profit`) memperkirakan unrealized PnL terhadap rate pasar terbaru.
+        """
         if not self._is_live_audit():
-            return 0.0, 0.0
+            return "VALID", 0.0, 0.0, "BACKTEST_MODE"
         try:
+            if equity <= 0 or not math.isfinite(equity):
+                return "INVALID", 0.0, 0.0, "INVALID_EQUITY"
+
+            wib_tz = ZoneInfo("Asia/Jakarta")
+            now_utc = current_time if current_time.tzinfo else current_time.replace(tzinfo=timezone.utc)
+            today_wib = now_utc.astimezone(wib_tz).strftime("%Y-%m-%d")
+
             closed = Trade.get_trades_proxy(is_open=False)
             closed_sorted = sorted(
                 closed,
-                key=lambda t: t.close_date_utc or t.open_date_utc or current_time,
+                key=lambda t: t.close_date_utc or t.open_date_utc or now_utc,
             )
-            now_utc = current_time if current_time.tzinfo else current_time.replace(tzinfo=timezone.utc)
-            today_str = now_utc.strftime("%Y-%m-%d")
             all_pnl = [float(t.close_profit_abs or 0.0) for t in closed_sorted]
-            daily_pnl = [
-                float(t.close_profit_abs or 0.0)
-                for t in closed_sorted
-                if t.close_date_utc and t.close_date_utc.strftime("%Y-%m-%d") == today_str
-            ]
-            # Gunakan reference equity awal untuk akumulasi drawdown agar tidak double-count
+            daily_pnl = []
+            for t in closed_sorted:
+                if t.close_date_utc:
+                    c_dt = t.close_date_utc if t.close_date_utc.tzinfo else t.close_date_utc.replace(tzinfo=timezone.utc)
+                    if c_dt.astimezone(wib_tz).strftime("%Y-%m-%d") == today_wib:
+                        daily_pnl.append(float(t.close_profit_abs or 0.0))
+
+            # Tambahkan unrealized PnL dari posisi terbuka agar daily loss & drawdown tidak buta floating loss
+            unrealized_pnl = 0.0
+            for t in open_trades:
+                rate = None
+                try:
+                    tkr = self.dp.ticker(t.pair)
+                    if isinstance(tkr, dict):
+                        last_p = float(tkr.get("last") or 0.0)
+                        if last_p > 0 and math.isfinite(last_p):
+                            rate = last_p
+                except Exception:
+                    rate = None
+                if rate is None:
+                    row_t = self._get_latest_row(t.pair)
+                    if row_t is not None:
+                        close_p = float(row_t.get("close") or 0.0)
+                        if close_p > 0 and math.isfinite(close_p):
+                            rate = close_p
+                if rate is None:
+                    return "UNKNOWN", 0.0, 0.0, f"UNREALIZED_RATE_MISSING ({t.pair})"
+                if hasattr(t, "calc_profit"):
+                    unrealized_pnl += float(t.calc_profit(rate) or 0.0)
+                else:
+                    # Fallback aman jika object mock tanpa calc_profit
+                    open_r = float(getattr(t, "open_rate", 0.0) or 0.0)
+                    amt = float(getattr(t, "amount", 0.0) or 0.0)
+                    if open_r > 0 and amt > 0:
+                        diff = (open_r - rate) if t.is_short else (rate - open_r)
+                        unrealized_pnl += diff * amt
+
             base_eq = float(self.config.get("dry_run_wallet") or self.params.reference_equity_usd)
-            daily_frac, dd_frac = compute_daily_pnl_and_drawdown(all_pnl, daily_pnl, base_eq if base_eq > 0 else equity)
-            return daily_frac, dd_frac
-        except Exception:
-            return 0.0, 0.0
+            ref_eq = base_eq if base_eq > 0 else equity
+            all_with_unrealized = list(all_pnl) + ([unrealized_pnl] if open_trades else [])
+            daily_with_unrealized = list(daily_pnl) + ([unrealized_pnl] if open_trades else [])
+            daily_frac, dd_frac = compute_daily_pnl_and_drawdown(all_with_unrealized, daily_with_unrealized, ref_eq)
+            if not (math.isfinite(daily_frac) and math.isfinite(dd_frac)):
+                return "INVALID", 0.0, 0.0, "NON_FINITE_RISK_METRICS"
+            return "VALID", daily_frac, dd_frac, "OK"
+        except Exception as e:
+            return "UNKNOWN", 0.0, 0.0, f"RISK_METRICS_ERROR ({e})"
 
     def custom_stake_amount(
         self,
@@ -223,97 +281,132 @@ class AquilaStrategy(IStrategy):
         side: str,
         **kwargs,
     ) -> float:
-        row = self._get_latest_row(pair)
-        if row is None:
-            self._audit({"pair": pair, "side": side, "decision": "REJECT", "reason": "NO_ANALYZED_DATA"})
+        # FAIL-CLOSED MUTLAK: Freqtrade dapat fallback ke proposed_stake jika exception tidak tertangkap.
+        try:
+            row = self._get_latest_row(pair)
+            if row is None:
+                self._audit({"event": "POSITION_SIZING", "pair": pair, "side": side, "decision": "REJECT", "reason": "NO_ANALYZED_DATA"})
+                return 0.0
+
+            if not current_rate or current_rate <= 0 or not math.isfinite(float(current_rate)):
+                self._audit({"event": "POSITION_SIZING", "pair": pair, "side": side, "decision": "REJECT", "reason": "INVALID_CURRENT_RATE"})
+                return 0.0
+
+            atr_val = float(row.get("atr") or 0.0)
+            if atr_val <= 0 or not math.isfinite(atr_val):
+                self._audit({"event": "POSITION_SIZING", "pair": pair, "side": side, "decision": "REJECT", "reason": "INVALID_ATR"})
+                return 0.0
+
+            stop_frac = compute_stop_distance_fraction(atr_val, float(current_rate), self.params)
+            score = float(row.get("score_long" if side == "long" else "score_short") or 0.0)
+            equity, used_margin, _ = self._estimate_equity_and_margin()
+
+            min_notional = None
+            if min_stake is not None and min_stake > 0:
+                min_notional = float(min_stake) * max(1.0, float(leverage or 1.0))
+
+            sizing = calculate_position_size(
+                equity=equity,
+                stop_fraction=stop_frac,
+                score=score,
+                min_notional=min_notional,
+                used_margin=used_margin,
+                max_stake_from_ft=max_stake,
+                params=self.params,
+            )
+
+            self._audit(
+                {
+                    "event": "POSITION_SIZING",
+                    "pair": pair,
+                    "side": side,
+                    "regime": str(row.get("regime_1d", "unknown")),
+                    "score": score,
+                    "stop_fraction": stop_frac,
+                    "risk_budget": sizing.risk_budget,
+                    "notional": sizing.notional,
+                    "stake_margin": sizing.stake_margin,
+                    "leverage": sizing.leverage,
+                    "decision": "APPROVE" if sizing.approved else "REJECT",
+                    "reason": sizing.reason,
+                },
+            )
+            return sizing.stake_margin if sizing.approved else 0.0
+        except Exception as e:
+            self._audit(
+                {
+                    "event": "POSITION_SIZING",
+                    "pair": pair,
+                    "side": side,
+                    "decision": "REJECT",
+                    "reason": f"SIZING_EXCEPTION ({e})",
+                },
+            )
             return 0.0
 
-        atr_val = float(row.get("atr") or 0.0)
-        stop_frac = compute_stop_distance_fraction(atr_val, current_rate, self.params)
-        score = float(row.get("score_long" if side == "long" else "score_short") or 0.0)
-        equity, used_margin, _ = self._estimate_equity_and_margin()
-
-        min_notional = None
-        if min_stake is not None and min_stake > 0:
-            min_notional = float(min_stake) * max(1.0, float(leverage or 1.0))
-
-        sizing = calculate_position_size(
-            equity=equity,
-            stop_fraction=stop_frac,
-            score=score,
-            min_notional=min_notional,
-            used_margin=used_margin,
-            max_stake_from_ft=max_stake,
-            params=self.params,
-        )
-
-        self._audit(
-            {
-                "event": "POSITION_SIZING",
-                "pair": pair,
-                "side": side,
-                "regime": str(row.get("regime_1d", "unknown")),
-                "score": score,
-                "stop_fraction": stop_frac,
-                "risk_budget": sizing.risk_budget,
-                "notional": sizing.notional,
-                "stake_margin": sizing.stake_margin,
-                "leverage": sizing.leverage,
-                "decision": "APPROVE" if sizing.approved else "REJECT",
-                "reason": sizing.reason,
-            },
-        )
-        return sizing.stake_margin if sizing.approved else 0.0
-
     def _check_spread_ok(self, pair: str):
-        """Memeriksa spread bid-ask dari orderbook saat dry_run/live."""
+        """Memeriksa spread bid-ask dari orderbook saat dry_run/live (fail-closed)."""
         if not self._is_live_audit():
             return True, "BACKTEST_SKIP"
         try:
             ob = self.dp.orderbook(pair, 1)
+            if not isinstance(ob, dict):
+                return False, "INVALID_ORDERBOOK_FORMAT"
             bids = ob.get("bids") or []
             asks = ob.get("asks") or []
             if not bids or not asks:
-                return True, "NO_ORDERBOOK_FALLBACK"
+                return False, "ORDERBOOK_EMPTY"
             best_bid = float(bids[0][0])
             best_ask = float(asks[0][0])
-            if best_bid <= 0 or best_ask <= 0:
+            if not (math.isfinite(best_bid) and math.isfinite(best_ask)):
+                return False, "INVALID_ORDERBOOK_VALUES"
+            if best_bid <= 0 or best_ask <= 0 or best_ask < best_bid:
                 return False, "INVALID_ORDERBOOK"
             mid = (best_bid + best_ask) / 2.0
             spread_pct = (best_ask - best_bid) / mid
             if spread_pct > self.params.max_spread_pct:
                 return False, f"SPREAD_TOO_WIDE ({spread_pct*100:.3f}%)"
             return True, "SPREAD_OK"
-        except Exception:
-            return True, "ORDERBOOK_UNAVAILABLE"
+        except Exception as e:
+            return False, f"ORDERBOOK_UNAVAILABLE ({e})"
 
     def _check_reconciliation_ok(self, open_trades):
-        """Reconciliation runtime: fail-closed jika state lokal vs exchange tidak cocok."""
+        """
+        Reconciliation runtime (fail-closed).
+        Membedakan status MATCHED, MISMATCHED, dan UNAVAILABLE; dua status terakhir memblokir entry.
+        Catatan: pada mode `live`, Freqtrade IStrategy belum mengekspos `fetch_positions()` publik,
+        sehingga adapter ini memeriksa `self.dp._exchange` secara aman dan fail-closed jika tidak tersedia.
+        """
         if not self._is_live_audit():
-            return True, "BACKTEST_SKIP"
+            return True, "MATCHED", "BACKTEST_SKIP"
         local_positions = [(t.pair, bool(t.is_short)) for t in open_trades]
-        # Di dry_run, pastikan tidak ada duplikasi pair terbuka dengan arah konflik
         seen = {}
         for pair, is_short in local_positions:
             if pair in seen and seen[pair] != is_short:
-                return False, f"LOCAL_SIDE_CONFLICT ({pair})"
+                return False, "MISMATCHED", f"LOCAL_SIDE_CONFLICT ({pair})"
             seen[pair] = is_short
 
-        try:
-            if self.dp.runmode.value == "live" and self.wallets:
+        if self.dp.runmode.value == "live":
+            try:
                 exch = getattr(self.dp, "_exchange", None)
-                if exch is not None and hasattr(exch, "fetch_positions"):
-                    raw_pos = exch.fetch_positions() or []
-                    exch_positions = [
-                        (p.get("symbol"), str(p.get("side", "")).lower() == "short")
-                        for p in raw_pos
-                        if float(p.get("contracts") or 0.0) > 0
-                    ]
-                    rec = reconcile_positions(local_positions, exch_positions)
-                    return rec.ok, rec.reason
-        except Exception as e:
-            return False, f"RECONCILIATION_ERROR ({e})"
-        return True, "RECONCILED_OK"
+                if exch is None or not hasattr(exch, "fetch_positions"):
+                    res = reconciliation_unavailable("EXCHANGE_FETCH_POSITIONS_MISSING")
+                    return res.ok, res.status, res.reason
+                raw_pos = exch.fetch_positions()
+                if raw_pos is None or not isinstance(raw_pos, (list, tuple)):
+                    res = reconciliation_unavailable("EXCHANGE_POSITIONS_INVALID_RESPONSE")
+                    return res.ok, res.status, res.reason
+                exch_positions = [
+                    (p.get("symbol"), str(p.get("side", "")).lower() == "short")
+                    for p in raw_pos
+                    if isinstance(p, dict) and float(p.get("contracts") or 0.0) > 0
+                ]
+                rec = reconcile_positions(local_positions, exch_positions)
+                return rec.ok, rec.status, rec.reason
+            except Exception as e:
+                res = reconciliation_unavailable(str(e))
+                return res.ok, res.status, res.reason
+        return True, "MATCHED", "DRY_RUN_LOCAL_OK"
 
     def confirm_trade_entry(
         self,
@@ -327,72 +420,110 @@ class AquilaStrategy(IStrategy):
         side: str,
         **kwargs,
     ) -> bool:
-        row = self._get_latest_row(pair)
-        if row is None:
-            self._audit({"event": "RISK_VETO", "pair": pair, "side": side, "decision": "REJECT", "reason": "NO_DATA"})
+        try:
+            row = self._get_latest_row(pair)
+            if row is None:
+                self._audit({"event": "RISK_VETO", "pair": pair, "side": side, "decision": "REJECT", "reason": "NO_DATA"})
+                return False
+
+            equity, used_margin, open_trades = self._estimate_equity_and_margin()
+            open_pairs = [t.pair for t in open_trades]
+            cluster_count = count_open_in_cluster(pair, open_pairs, self.params.clusters)
+            risk_status, daily_pnl_frac, dd_frac, risk_detail = self._compute_live_risk_metrics(
+                current_time, equity, open_trades
+            )
+
+            # Hitung eksposur aktif & proyeksi setelah entry baru
+            exp = compute_exposure(
+                (bool(t.is_short), float(t.stake_amount or 0.0) * max(1.0, float(t.leverage or 1.0)))
+                for t in open_trades
+            )
+            incoming_is_short = str(side).lower() == "short"
+            incoming_notional = max(0.0, float(amount or 0.0) * float(rate or 0.0))
+            projected_exp = compute_exposure(
+                [(bool(t.is_short), float(t.stake_amount or 0.0) * max(1.0, float(t.leverage or 1.0))) for t in open_trades]
+                + [(incoming_is_short, incoming_notional)]
+            )
+
+            # Estimasi open risk total portofolio (konservatif: risk_per_trade x (jumlah posisi terbuka + 1))
+            estimated_open_risk = (len(open_trades) + 1) * (equity * self.params.risk_per_trade)
+
+            candle_ts = row.get("date")
+            candle_age = 0.0
+            if candle_ts is not None:
+                try:
+                    ct = candle_ts.to_pydatetime() if hasattr(candle_ts, "to_pydatetime") else candle_ts
+                    if ct.tzinfo is None:
+                        ct = ct.replace(tzinfo=timezone.utc)
+                    now = current_time if current_time.tzinfo else current_time.replace(tzinfo=timezone.utc)
+                    candle_age = max(0.0, (now - ct).total_seconds())
+                except Exception:
+                    candle_age = float(self.params.max_candle_age_seconds + 1)
+
+            snapshot = PortfolioSnapshot(
+                open_trades_count=len(open_trades),
+                used_margin=used_margin,
+                equity=equity,
+                daily_pnl_fraction=daily_pnl_frac,
+                drawdown_fraction=dd_frac,
+                cluster_count=cluster_count,
+                candle_age_seconds=candle_age,
+                risk_state_status=risk_status,
+                gross_exposure=exp.gross_exposure,
+                net_exposure=exp.net_exposure,
+                projected_gross_exposure=projected_exp.gross_exposure,
+                projected_net_exposure=projected_exp.net_exposure,
+                estimated_open_risk=estimated_open_risk,
+            )
+            approved, reason = evaluate_entry_veto(snapshot, self.params)
+
+            if approved:
+                spread_ok, spread_reason = self._check_spread_ok(pair)
+                if not spread_ok:
+                    approved, reason = False, spread_reason
+
+            rec_status = "SKIPPED"
+            if approved:
+                rec_ok, rec_status, rec_reason = self._check_reconciliation_ok(open_trades)
+                if not rec_ok:
+                    approved, reason = False, rec_reason
+
+            self._audit(
+                {
+                    "event": "ENTRY_CONFIRM",
+                    "pair": pair,
+                    "side": side,
+                    "cluster": get_cluster(pair, self.params.clusters),
+                    "cluster_count": cluster_count,
+                    "open_trades": len(open_trades),
+                    "used_margin": round(used_margin, 2),
+                    "equity": round(equity, 2),
+                    "risk_state_status": risk_status,
+                    "risk_state_detail": risk_detail,
+                    "reconciliation_status": rec_status,
+                    "gross_exposure": round(exp.gross_exposure, 2),
+                    "net_exposure": round(exp.net_exposure, 2),
+                    "projected_gross_exposure": round(projected_exp.gross_exposure, 2),
+                    "projected_net_exposure": round(projected_exp.net_exposure, 2),
+                    "estimated_open_risk": round(estimated_open_risk, 2),
+                    "daily_pnl_pct": round(daily_pnl_frac * 100.0, 2),
+                    "drawdown_pct": round(dd_frac * 100.0, 2),
+                    "decision": "APPROVE" if approved else "REJECT",
+                    "reason": reason,
+                },
+            )
+            return approved
+        except Exception as e:
+            self._audit(
+                {
+                    "event": "ENTRY_CONFIRM",
+                    "pair": pair,
+                    "side": side,
+                    "decision": "REJECT",
+                    "reason": f"CONFIRM_ENTRY_EXCEPTION ({e})",
+                },
+            )
             return False
-
-        equity, used_margin, open_trades = self._estimate_equity_and_margin()
-        open_pairs = [t.pair for t in open_trades]
-        cluster_count = count_open_in_cluster(pair, open_pairs, self.params.clusters)
-        daily_pnl_frac, dd_frac = self._compute_live_risk_metrics(current_time, equity)
-        exp = compute_exposure(
-            (bool(t.is_short), float(t.stake_amount or 0.0) * max(1.0, float(t.leverage or 1.0)))
-            for t in open_trades
-        )
-
-        candle_ts = row.get("date")
-        candle_age = 0.0
-        if candle_ts is not None:
-            try:
-                ct = candle_ts.to_pydatetime() if hasattr(candle_ts, "to_pydatetime") else candle_ts
-                if ct.tzinfo is None:
-                    ct = ct.replace(tzinfo=timezone.utc)
-                now = current_time if current_time.tzinfo else current_time.replace(tzinfo=timezone.utc)
-                candle_age = max(0.0, (now - ct).total_seconds())
-            except Exception:
-                candle_age = 0.0
-
-        snapshot = PortfolioSnapshot(
-            open_trades_count=len(open_trades),
-            used_margin=used_margin,
-            equity=equity,
-            daily_pnl_fraction=daily_pnl_frac,
-            drawdown_fraction=dd_frac,
-            cluster_count=cluster_count,
-            candle_age_seconds=candle_age,
-        )
-        approved, reason = evaluate_entry_veto(snapshot, self.params)
-
-        if approved:
-            spread_ok, spread_reason = self._check_spread_ok(pair)
-            if not spread_ok:
-                approved, reason = False, spread_reason
-
-        if approved:
-            rec_ok, rec_reason = self._check_reconciliation_ok(open_trades)
-            if not rec_ok:
-                approved, reason = False, rec_reason
-
-        self._audit(
-            {
-                "event": "ENTRY_CONFIRM",
-                "pair": pair,
-                "side": side,
-                "cluster": get_cluster(pair, self.params.clusters),
-                "cluster_count": cluster_count,
-                "open_trades": len(open_trades),
-                "used_margin": round(used_margin, 2),
-                "equity": round(equity, 2),
-                "gross_exposure": round(exp.gross_exposure, 2),
-                "net_exposure": round(exp.net_exposure, 2),
-                "daily_pnl_pct": round(daily_pnl_frac * 100.0, 2),
-                "drawdown_pct": round(dd_frac * 100.0, 2),
-                "decision": "APPROVE" if approved else "REJECT",
-                "reason": reason,
-            },
-        )
-        return approved
 
     def custom_stoploss(
         self,
@@ -404,22 +535,29 @@ class AquilaStrategy(IStrategy):
         after_fill: bool,
         **kwargs,
     ) -> Optional[float]:
-        # Kunci profit bertahap hanya setelah profit bermakna (tidak trailing pada noise awal)
-        if current_profit >= 0.030:
-            return stoploss_from_open(0.012, current_profit, is_short=trade.is_short, leverage=trade.leverage)
-        if current_profit >= 0.018:
-            return stoploss_from_open(0.003, current_profit, is_short=trade.is_short, leverage=trade.leverage)
-
-        # Pertahankan stoploss awal tetap relatif terhadap harga masuk (open_rate)
+        # Catatan satuan Freqtrade Futures:
+        # `current_profit` dan argumen pertama `stoploss_from_open()` adalah rasio profit
+        # terhadap MARGIN/STAKE (sudah memperhitungkan leverage).
+        # Pada leverage 3x: +1.8% margin (~0.60% harga) -> kunci +0.3% margin (~0.10% harga).
+        #                  +3.0% margin (~1.00% harga) -> kunci +1.2% margin (~0.40% harga).
         lev = max(1.0, float(trade.leverage or 1.0))
-        row = self._get_latest_row(pair)
-        if row is None:
+        try:
+            if current_profit >= 0.030:
+                return stoploss_from_open(0.012, current_profit, is_short=trade.is_short, leverage=lev)
+            if current_profit >= 0.018:
+                return stoploss_from_open(0.003, current_profit, is_short=trade.is_short, leverage=lev)
+
+            # Pertahankan stoploss awal berbasis ATR relatif terhadap harga masuk (open_rate)
+            row = self._get_latest_row(pair)
+            if row is None:
+                return stoploss_from_open(-self.params.min_stop_fraction * lev, current_profit, is_short=trade.is_short, leverage=lev)
+            atr_val = float(row.get("atr") or 0.0)
+            stop_frac = compute_stop_distance_fraction(atr_val, float(trade.open_rate or current_rate), self.params)
+            if stop_frac <= 0 or not math.isfinite(stop_frac):
+                stop_frac = self.params.min_stop_fraction
+            return stoploss_from_open(-stop_frac * lev, current_profit, is_short=trade.is_short, leverage=lev)
+        except Exception:
             return stoploss_from_open(-self.params.min_stop_fraction * lev, current_profit, is_short=trade.is_short, leverage=lev)
-        atr_val = float(row.get("atr") or 0.0)
-        stop_frac = compute_stop_distance_fraction(atr_val, float(trade.open_rate or current_rate), self.params)
-        if stop_frac <= 0:
-            stop_frac = self.params.min_stop_fraction
-        return stoploss_from_open(-stop_frac * lev, current_profit, is_short=trade.is_short, leverage=lev)
 
     def order_filled(
         self,

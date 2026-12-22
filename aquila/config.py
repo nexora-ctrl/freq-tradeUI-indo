@@ -49,6 +49,9 @@ class AquilaParams:
     drawdown_warning: float = 0.05          # 5% warning
     trading_halt_drawdown: float = 0.08     # 8% trading halt
     max_positions_per_cluster: int = 4      # Maks 4 posisi per cluster korelasi
+    max_gross_exposure_mult: float = 0.60   # Maks gross notional = 60% equity (20% margin x 3x lev)
+    max_net_exposure_mult: float = 0.45     # Maks |net notional| = 45% equity (batas konsentrasi arah)
+    max_open_risk_fraction: float = 0.025   # Maks total risiko posisi terbuka = 2,5% equity
 
     # ATR Stop Distance & biaya
     atr_period: int = 14

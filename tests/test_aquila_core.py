@@ -4,7 +4,11 @@ import unittest
 import pandas as pd
 
 from aquila.config import DEFAULT_PARAMS, PAIR_UNIVERSE
-from aquila.execution.reconciliation import reconcile_positions
+from aquila.execution.reconciliation import (
+    normalize_symbol,
+    reconcile_positions,
+    reconciliation_unavailable,
+)
 from aquila.market.indicators import add_core_features, kama
 from aquila.portfolio.correlation import count_open_in_cluster, get_cluster
 from aquila.portfolio.exposure import compute_daily_pnl_and_drawdown, compute_exposure
@@ -122,19 +126,82 @@ class TestAquilaCore(unittest.TestCase):
         self.assertAlmostEqual(dd_frac, 0.08, places=4)
 
     def test_reconciliation(self):
+        # Normalisasi simbol Freqtrade vs CCXT vs Binance
+        self.assertEqual(normalize_symbol("BTC/USDT:USDT"), "BTCUSDT")
+        self.assertEqual(normalize_symbol("btc/usdt"), "BTCUSDT")
+        self.assertEqual(normalize_symbol("BTC-USDT"), "BTCUSDT")
+
         ok_res = reconcile_positions(
             [("BTC/USDT:USDT", True), ("ETH/USDT:USDT", False)],
-            [("ETH/USDT:USDT", False), ("BTC/USDT:USDT", True)],
+            [("ETHUSDT", False), ("BTC/USDT", True)],
         )
         self.assertTrue(ok_res.ok)
+        self.assertEqual(ok_res.status, "MATCHED")
+
         bad_res = reconcile_positions(
             [("BTC/USDT:USDT", True), ("SOL/USDT:USDT", False)],
-            [("BTC/USDT:USDT", False), ("ADA/USDT:USDT", True)],
+            [("BTCUSDT", False), ("ADAUSDT", True)],
         )
         self.assertFalse(bad_res.ok)
-        self.assertIn("SOL/USDT:USDT", bad_res.missing_on_exchange)
-        self.assertIn("ADA/USDT:USDT", bad_res.missing_locally)
-        self.assertIn("BTC/USDT:USDT", bad_res.side_mismatches)
+        self.assertEqual(bad_res.status, "MISMATCHED")
+        self.assertIn("SOLUSDT", bad_res.missing_on_exchange)
+        self.assertIn("ADAUSDT", bad_res.missing_locally)
+        self.assertIn("BTCUSDT", bad_res.side_mismatches)
+
+        # Konflik arah pada sisi lokal
+        conflict_res = reconcile_positions(
+            [("BTC/USDT:USDT", True), ("BTCUSDT", False)],
+            [("BTCUSDT", True)],
+        )
+        self.assertFalse(conflict_res.ok)
+        self.assertEqual(conflict_res.status, "MISMATCHED")
+
+        # Status UNAVAILABLE harus fail-closed
+        unavail = reconciliation_unavailable("timeout")
+        self.assertFalse(unavail.ok)
+        self.assertEqual(unavail.status, "UNAVAILABLE")
+
+    def test_risk_veto_fail_closed_status_and_exposure(self):
+        # Risk state INVALID / UNKNOWN harus ditolak
+        ok, reason = evaluate_entry_veto(
+            PortfolioSnapshot(1, 10.0, 500.0, 0.0, 0.0, 1, 60.0, risk_state_status="INVALID")
+        )
+        self.assertFalse(ok)
+        self.assertIn("FAIL_CLOSED_RISK_STATE_INVALID", reason)
+
+        ok, reason = evaluate_entry_veto(
+            PortfolioSnapshot(1, 10.0, 500.0, 0.0, 0.0, 1, 60.0, risk_state_status="UNKNOWN")
+        )
+        self.assertFalse(ok)
+        self.assertIn("FAIL_CLOSED_RISK_STATE_UNKNOWN", reason)
+
+        # Gross exposure cap: 500 * 0.60 = 300
+        ok, reason = evaluate_entry_veto(
+            PortfolioSnapshot(2, 50.0, 500.0, 0.0, 0.0, 1, 60.0, projected_gross_exposure=320.0)
+        )
+        self.assertFalse(ok)
+        self.assertIn("GROSS_EXPOSURE_LIMIT", reason)
+
+        # Net directional exposure cap: 500 * 0.45 = 225
+        ok, reason = evaluate_entry_veto(
+            PortfolioSnapshot(2, 50.0, 500.0, 0.0, 0.0, 1, 60.0, projected_gross_exposure=250.0, projected_net_exposure=-240.0)
+        )
+        self.assertFalse(ok)
+        self.assertIn("NET_EXPOSURE_LIMIT", reason)
+
+        # Estimated open risk cap: 500 * 0.025 = 12.50
+        ok, reason = evaluate_entry_veto(
+            PortfolioSnapshot(2, 50.0, 500.0, 0.0, 0.0, 1, 60.0, projected_gross_exposure=200.0, projected_net_exposure=100.0, estimated_open_risk=15.0)
+        )
+        self.assertFalse(ok)
+        self.assertIn("OPEN_RISK_LIMIT", reason)
+
+        # Dalam batas -> APPROVED
+        ok, reason = evaluate_entry_veto(
+            PortfolioSnapshot(2, 50.0, 500.0, 0.0, 0.0, 1, 60.0, projected_gross_exposure=200.0, projected_net_exposure=150.0, estimated_open_risk=3.75)
+        )
+        self.assertTrue(ok)
+        self.assertEqual(reason, "APPROVED")
 
     def test_kama_and_btc_relative_strength(self):
         n = 40
